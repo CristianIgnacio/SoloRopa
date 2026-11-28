@@ -1,7 +1,6 @@
 import Product from "../models/Product";
 import { Response, Request, NextFunction } from "express";
 import ProductEventModel from "../models/ProductEvent";
-import mongoose from "mongoose";
 import WishlistModel from "../models/Wishlist";
 
 // Obtner todos los productos

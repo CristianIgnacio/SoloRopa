@@ -19,13 +19,6 @@ interface IWishlist extends Document {
   createdAt: Date;
 }
 
-const WishlistItemSchema = new mongoose.Schema<IWishlistItem>({
-  productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
-  addedAt: { type: Date, default: Date.now },
-  note: { type: String },
-  tags: [{ type: String }]
-});
-
 const WishlistSchema = new mongoose.Schema<IWishlist>({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     name: { type: String, required: true },

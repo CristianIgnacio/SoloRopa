@@ -1,4 +1,4 @@
-import mongoose, { model, Schema, Document } from "mongoose"
+import mongoose, { model, Schema } from "mongoose"
 
 interface IProductEvent {
   productId: mongoose.Schema.Types.ObjectId

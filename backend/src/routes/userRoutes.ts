@@ -1,6 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
-import { createUser, getUsers, getUserById, getUserbyUsername, updateMyNotifications, unsubscribePriceDrops } from "../controllers/userController";
+import { createUser, getUserbyUsername, updateMyNotifications, unsubscribePriceDrops } from "../controllers/userController";
 import { upload, validateMagicBytes } from "../middleware/uploadMiddleware";
 import { authenticate } from "../middleware/authMiddleware";
 
