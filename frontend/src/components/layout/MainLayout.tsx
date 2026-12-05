@@ -2,13 +2,11 @@ import { Outlet } from "react-router-dom"
 import Navbar from "./Navbar"
 import { useEffect } from "react"
 import loginServices from "../../services/login"
-import { useNavigate } from "react-router-dom"
 import { useUserStore } from "../../Hooks/useStore"
 import { useWishlistStore } from "../../Hooks/useWishlistStore"
 
 export default function MainLayout() {
   const { login, logout } = useUserStore()
-  const navigate = useNavigate()
   const { loadFavorites } = useWishlistStore()
 
   useEffect(() => {
@@ -19,8 +17,9 @@ export default function MainLayout() {
         login(storedUser)
         await loadFavorites()
       } else {
+        // Sin sesión se queda en la página: las públicas (links compartidos, correos) se ven igual
+        // y las privadas mandan a /login solas (PrivateRoute), porque logout() borra el usuario guardado.
         logout()
-        navigate("/")
       }
     }
 
