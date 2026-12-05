@@ -15,7 +15,8 @@
     "brands": "ts-node src/scrapers/scripts/seedBrands.ts",
     "price-history:seed": "ts-node src/scrapers/scripts/seedPriceHistory.ts",
     "scrape:all": "ts-node src/scrapers/scripts/scrapeAll.ts",
-    "deals:refresh": "ts-node src/scrapers/scripts/refreshDeals.ts"
+    "deals:refresh": "ts-node src/scrapers/scripts/refreshDeals.ts",
+    "trending:refresh": "ts-node src/scrapers/scripts/refreshTrending.ts"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

@@ -40,17 +40,13 @@ export interface IProduct extends Document {
   // null = no está en oferta; ausente = aún no se calcula.
   deal?: Deal | null;
 
-  // Metricas de tendencia
+  // Totales históricos de interacciones (controllers/productEventController)
   viewsCount : number,
   favoritesCount : number,
   clicksCount : number,
 
-  viewsLastNDays : number,
-  favoritesLastNDays : number,
-  clicksLastNDays : number,
-
+  // Interés de los últimos 14 días (utils/trending), recalculado una vez al día (services/trending)
   trendingScore : number,
-  lastUpdateScore : Date,
   
   scrapedAt: Date;
   raw?: any;          // guarda el JSON/HTML bruto si quieres
@@ -112,11 +108,7 @@ const ProductSchema = new Schema<IProduct>({
   viewsCount : { type : Number, default : 0, required : true},
   favoritesCount : { type : Number, default : 0, required : true},
   clicksCount : { type : Number, default : 0, required : true},
-  viewsLastNDays : { type : Number, default : 0, required : true},
-  favoritesLastNDays : { type : Number, default : 0, required : true},
-  clicksLastNDays : { type : Number, default : 0, required : true},
   trendingScore : { type : Number, default : 0, required : true},
-  lastUpdateScore : { type : Date, default: () => new Date(), required : true},
   scrapedAt: { type: Date, default: () => new Date() },
   raw: { type: Schema.Types.Mixed }
 }, { 

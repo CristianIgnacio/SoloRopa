@@ -192,9 +192,9 @@ export default function Explore() {
             {/* LOOKS */}
             <LookBanners />
 
-            {/* DESTACADOS */}
+            {/* EN TENDENCIA: interés de los últimos 14 días (backend/src/utils/trending) */}
             <HorizontalSection
-              title="Destacados"
+              title="En tendencia"
               products={featuredProducts}
               onProductClick={openQuickView}
               viewMoreLink="/search?sort=trendingScore"

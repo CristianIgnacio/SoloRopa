@@ -72,16 +72,13 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
         return res.status(201).json({ ok: true, message: "Repeated event, log saved but score ignored" })
     }
 
-    // --- Actualizar el Producto ---
-    const update: any = {
-        lastUpdateScore: new Date()
-    }
+    // --- Actualizar los totales del Producto ---
+    // trendingScore no se toca aquí: lo recalcula services/trending una vez al día.
+    const update: any = {}
 
     if (type === "view") {
         update.$inc = {
             viewsCount: 1,
-            viewsLastNDays: 1,
-            trendingScore: 1
         }
 
         // LÓGICA DE HISTORIAL/VISTOS RECIENTEMENTE
@@ -133,24 +130,18 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
     if (type === "click") {
         update.$inc = {
             clicksCount: 1,
-            clicksLastNDays: 1,
-            trendingScore: 2
         }
     }
 
     if (type === "favorite") {
         update.$inc = {
             favoritesCount: 1,
-            favoritesLastNDays: 1,
-            trendingScore: 5
         }
     }
 
     if (type === "unfavorite") {
         update.$inc = {
             favoritesCount: -1,
-            favoritesLastNDays: -1,
-            trendingScore: -5
         }
     }
 

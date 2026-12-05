@@ -91,7 +91,7 @@ Base: `http://localhost:3001/api/products`
 | Endpoint | Descripción |
 |---|---|
 | `GET /` | Listado paginado con filtros |
-| `GET /trending` | Productos con mayor `trendingScore` |
+| `GET /trending` | Productos en tendencia: interés de los últimos 14 días (`trendingScore`, recalculado a diario), máx. 3 por marca y con stock |
 | `GET /newest` | Productos más recientes |
 | `GET /:id` | Detalle de un producto |
 | `GET /:id/related` | Relacionados (misma categoría, primero la misma marca) |

@@ -281,7 +281,7 @@ export default function Search() {
                 }}
               >
                 <option value="createdAt">Más Nuevos</option>
-                <option value="trendingScore">Populares</option>
+                <option value="trendingScore">Tendencia</option>
                 <option value="price-asc">Precio (Menor a Mayor)</option>
                 <option value="price-desc">Precio (Mayor a Menor)</option>
                 <option value="dealStartedAt">Ofertas más recientes</option>

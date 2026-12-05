@@ -17,6 +17,10 @@ const ProductEventSchema = new Schema<IProductEvent>({
   timestamps:  { createdAt: true, updatedAt: false },
 })
 
+// Anti-spam del controller (mismo producto, tipo y persona en 24 h) y ventana de services/trending.
+ProductEventSchema.index({ productId: 1, type: 1, createdAt: -1 })
+ProductEventSchema.index({ createdAt: -1 })
+
 ProductEventSchema.set("toJSON", {
   transform: (
     _,

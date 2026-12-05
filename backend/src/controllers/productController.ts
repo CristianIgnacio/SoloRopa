@@ -2,6 +2,7 @@ import Product from "../models/Product";
 import { Response, Request, NextFunction } from "express";
 import { getPriceRows } from "../services/priceHistory";
 import { computePriceStats, getPriceWindow, parseHistoryDays } from "../utils/priceTracking";
+import { pickWithBrandCap } from "../utils/trending";
 
 const SIZE_ALIASES: Record<string, string[]> = {
   XXL: ['XXL', '2XL'],
@@ -152,8 +153,11 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
     const [products, total] = await Promise.all([
       Product.find(filter)
         .populate('brand')
-        // _id desempata: sin él, la paginación puede repetir o saltarse productos con el mismo valor
-        .sort({ [sortField]: order, _id: order })
+        // _id desempata: sin él, la paginación puede repetir o saltarse productos con el mismo valor.
+        // En tendencia, los que empatan (casi siempre en 0) se ordenan por favoritos de siempre.
+        .sort(sortField === 'trendingScore'
+          ? { trendingScore: order, favoritesCount: order, _id: order }
+          : { [sortField]: order, _id: order })
         .skip(skip)
         .limit(limit),
       Product.countDocuments(filter)
@@ -213,14 +217,38 @@ export const createProduct = async (req: Request, res: Response, next: NextFunct
   }
 };
 
+// Tope por marca en "En tendencia", para que un drop grande de una marca no llene la sección.
+const TRENDING_MAX_PER_BRAND = 3
+
+// Productos en tendencia (interés de los últimos 14 días, ver utils/trending). Si en la ventana no hay
+// suficientes, se completa con lo más guardado y visto de siempre, así la sección nunca queda corta.
 const getTrendingProducts = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const limit = Math.min(50, Number(req.query.limit) || 20)
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20))
+    const filter = { ...LISTABLE_FILTER, inStock: true }
+    const poolSize = limit * 4
+    const toCandidates = (docs: { _id: unknown; brand: unknown }[]) =>
+      docs.map(doc => ({ id: String(doc._id), brand: String(doc.brand) }))
 
-    const products = await Product.find(LISTABLE_FILTER)
-      .sort({ trendingScore: -1 })
-      .limit(limit)
-      .populate("brand")
+    const trending = toCandidates(await Product.find({ ...filter, trendingScore: { $gt: 0 } }, { brand: 1 })
+      .sort({ trendingScore: -1, _id: -1 })
+      .limit(poolSize)
+      .lean())
+    let picked = pickWithBrandCap(trending, limit, TRENDING_MAX_PER_BRAND)
+
+    if (picked.length < limit) {
+      const popular = toCandidates(await Product.find({ ...filter, _id: { $nin: picked.map(p => p.id) } }, { brand: 1 })
+        .sort({ favoritesCount: -1, clicksCount: -1, viewsCount: -1, createdAt: -1 })
+        .limit(poolSize)
+        .lean())
+      picked = pickWithBrandCap(popular, limit, TRENDING_MAX_PER_BRAND, picked)
+      // Con pocas marcas en stock el tope puede dejarla corta: ahí se completa sin tope.
+      if (picked.length < limit) picked = pickWithBrandCap([...trending, ...popular], limit, Infinity, picked)
+    }
+
+    const docs = await Product.find({ _id: { $in: picked.map(p => p.id) } }).populate("brand")
+    const byId = new Map(docs.map(doc => [String(doc._id), doc]))
+    const products = picked.map(p => byId.get(p.id)).filter(Boolean)
 
     res.json({ success: true, data: products })
 
