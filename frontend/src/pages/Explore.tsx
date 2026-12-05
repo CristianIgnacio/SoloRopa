@@ -71,7 +71,7 @@ export default function Explore() {
           productsServices.getTrendingProducts(15),
           brandsServices.getAllBrands(),
           productsServices
-            .getProducts({ page: 1, limit: 15, onSale: true, inStock: true, sort: "trendingScore", order: "desc" })
+            .getProducts({ page: 1, limit: 15, onSale: true, inStock: true, sort: "dealStartedAt", order: "desc" })
             .then((r) => r.data)
             .catch(() => []),
         ])
@@ -181,12 +181,12 @@ export default function Explore() {
             {/* Cambia cada lunes según la rotación de marcas (utils/brandOfTheWeek) */}
             <BrandOfTheWeek brands={brands} onProductClick={openQuickView} />
 
-            {/* EN OFERTA */}
+            {/* ÚLTIMAS OFERTAS: solo rebajas reales (Product.deal), las más recientes primero */}
             <HorizontalSection
-              title="En oferta"
+              title="Últimas ofertas"
               products={saleProducts}
               onProductClick={openQuickView}
-              viewMoreLink="/search?onSale=true"
+              viewMoreLink="/search?onSale=true&sort=dealStartedAt"
             />
 
             {/* LOOKS */}

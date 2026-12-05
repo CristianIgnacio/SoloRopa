@@ -3,6 +3,7 @@ import { ProductCategory, PRODUCT_CATEGORIES } from "../constants/productCategor
 import { Gender } from "../scrapers/domain/enums";
 import type {CanonicalTags} from "../scrapers/domain/Tag"
 import type { PriceStats } from "../utils/priceTracking";
+import type { Deal } from "../utils/deals";
 
 export interface IProduct extends Document {
   // info
@@ -34,6 +35,10 @@ export interface IProduct extends Document {
   // Resumen del historial de precios (services/priceHistory). La fuente de verdad es PriceHistory.
   // null = sin historial todavía (producto sin precio válido).
   priceStats?: (PriceStats & { computedAt: Date }) | null;
+
+  // Oferta real (utils/deals), recalculada después de cada scrape (services/deals).
+  // null = no está en oferta; ausente = aún no se calcula.
+  deal?: Deal | null;
 
   // Metricas de tendencia
   viewsCount : number,
@@ -93,6 +98,17 @@ const ProductSchema = new Schema<IProduct>({
     }, { _id: false }),
     required: false,
   },
+  deal: {
+    type: new Schema({
+      price: { type: Number, required: true },
+      referencePrice: { type: Number, required: true },
+      percent: { type: Number, required: true },
+      source: { type: String, enum: ["history", "store"], required: true },
+      startedAt: { type: Date, default: null },
+      activeSince: { type: Date, required: true },
+    }, { _id: false }),
+    required: false,
+  },
   viewsCount : { type : Number, default : 0, required : true},
   favoritesCount : { type : Number, default : 0, required : true},
   clicksCount : { type : Number, default : 0, required : true},
@@ -111,6 +127,9 @@ const ProductSchema = new Schema<IProduct>({
 ProductSchema.index({ category: 1 });
 ProductSchema.index({ trendingScore: -1 });
 ProductSchema.index({ title: 'text' });
+// "Últimas ofertas" y "Mayor descuento" (filtro onSale)
+ProductSchema.index({ 'deal.startedAt': -1 });
+ProductSchema.index({ 'deal.percent': -1 });
 
 ProductSchema.set("toJSON", {
   transform: (

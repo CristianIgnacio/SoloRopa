@@ -52,7 +52,9 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
     const skip = (page - 1) * limit
 
     const allowedSortFields = ['createdAt', 'price', 'trendingScore', 'favoritesCount', 'title']
-    const sortField = allowedSortFields.includes(sort) ? sort : 'createdAt'
+    // Órdenes de ofertas (Product.deal). Los productos sin oferta quedan al final en orden descendente.
+    const dealSortFields: Record<string, string> = { dealStartedAt: 'deal.startedAt', dealPercent: 'deal.percent' }
+    const sortField = dealSortFields[sort] ?? (allowedSortFields.includes(sort) ? sort : 'createdAt')
 
     const filter: any = { ...LISTABLE_FILTER }
     if (req.query.brand) {
@@ -107,22 +109,9 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
       }
     }
 
+    // Solo ofertas reales (utils/deals): no basta con que la tienda declare un precio "antes".
     if (req.query.onSale === 'true') {
-      filter.$expr = {
-        $anyElementTrue: [{
-          $map: {
-            input: { $ifNull: ['$variants', []] },
-            as: 'variant',
-            in: {
-              $and: [
-                { $isNumber: '$$variant.price' },
-                { $isNumber: '$$variant.comparePrice' },
-                { $gt: ['$$variant.comparePrice', '$$variant.price'] }
-              ]
-            }
-          }
-        }]
-      }
+      filter['deal.percent'] = { $gt: 0 }
     }
 
     // Filtros sobre canonicalTags (fit, style, color)
@@ -163,7 +152,8 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
     const [products, total] = await Promise.all([
       Product.find(filter)
         .populate('brand')
-        .sort({ [sortField]: order })
+        // _id desempata: sin él, la paginación puede repetir o saltarse productos con el mismo valor
+        .sort({ [sortField]: order, _id: order })
         .skip(skip)
         .limit(limit),
       Product.countDocuments(filter)

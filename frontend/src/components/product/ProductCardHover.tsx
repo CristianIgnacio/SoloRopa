@@ -7,6 +7,8 @@ import type { Product } from "../../Types/Types"
 import { useProductEvents } from "../../Hooks/useProductEvents"
 import { showsLowest30d } from "../../utils/priceHistory"
 import LowestPriceBadge from "../ui/LowestPriceBadge"
+import DealBadge from "../ui/DealBadge"
+import { getDiscount } from "../../utils/discount"
 
 type Props = {
   product: Product
@@ -27,6 +29,11 @@ export default function ProductCardHover({ product, onClick, imageMode = "fixed"
         trackClick()
         onClick?.()
     }
+
+    const discount = getDiscount(product)
+    // Con oferta se muestra el precio "desde" rebajado, que puede ser de otra talla que product.price.
+    const displayedPrice = discount?.price ?? product.price
+    const isLowest30d = showsLowest30d(product.priceStats, displayedPrice)
 
     const isNatural = imageMode === "natural"
     const isClean = variant === "clean"
@@ -74,9 +81,12 @@ export default function ProductCardHover({ product, onClick, imageMode = "fixed"
         </div>
       )}
 
-      {/* Etiqueta de precio: se oculta con el hover, donde el overlay ocupa la esquina */}
-      {showsLowest30d(product.priceStats, product.price) && (
-        <LowestPriceBadge className="pointer-events-none absolute left-2 top-2 z-10 transition-opacity duration-200 lg:group-hover:opacity-0" />
+      {/* Etiquetas de precio: se ocultan con el hover, donde el overlay ocupa la esquina */}
+      {(discount || isLowest30d) && (
+        <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col items-start gap-1 transition-opacity duration-200 lg:group-hover:opacity-0">
+          {discount && <DealBadge discount={discount} />}
+          {isLowest30d && <LowestPriceBadge />}
+        </div>
       )}
 
       {/* Overlay — solo aparece al hacer hover */}
@@ -103,8 +113,13 @@ export default function ProductCardHover({ product, onClick, imageMode = "fixed"
           <p className="text-sm font-bold leading-tight">
             {product.title}
           </p>
-          <p className="mt-1 text-sm font-extrabold">
-            ${product.price?.toLocaleString("es-CL")}
+          <p className="mt-1 flex items-baseline gap-2 text-sm font-extrabold">
+            ${displayedPrice?.toLocaleString("es-CL")}
+            {discount && (
+              <span className="text-xs font-semibold text-white/70 line-through">
+                ${discount.originalPrice.toLocaleString("es-CL")}
+              </span>
+            )}
           </p>
         </div>
       </div>

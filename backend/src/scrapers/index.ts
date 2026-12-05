@@ -5,11 +5,12 @@ import Product from "../models/Product";
 import PriceHistory from "../models/PriceHistory";
 import stores from "./core/brands"
 import type { UpsertProductInput } from "./types"
-import { getTrackedPrice, hasPriceChanged } from "../utils/priceTracking";
+import { getTrackedPrice, hasHistoryChanged, hasPriceChanged } from "../utils/priceTracking";
 import { withJobLock } from "../utils/jobLock";
 import logger from "../utils/logger";
 import { refreshPriceStats } from "../services/priceHistory";
 import { queuePriceDropAlerts } from "../services/priceAlerts";
+import { refreshDeals } from "../services/deals";
 
 export type PriceChange = {
   productId: mongoose.Types.ObjectId;
@@ -77,7 +78,7 @@ export async function saveOrUpdateProduct(input: UpsertProductInput): Promise<Pr
 
   const previousTracked = previous ? getTrackedPrice(previous.variants, previous.price) : null;
   const nextTracked = getTrackedPrice(nextVariants, nextPrice);
-  if (!nextTracked || !hasPriceChanged(previousTracked, nextTracked)) return null;
+  if (!nextTracked || !hasHistoryChanged(previousTracked, nextTracked)) return null;
 
   const now = new Date();
   const currency = input.currency ?? previous?.currency ?? null;
@@ -90,6 +91,9 @@ export async function saveOrUpdateProduct(input: UpsertProductInput): Promise<Pr
   }
   rows.push({ product: productId, ...nextTracked, currency, recordedAt: now });
   await PriceHistory.insertMany(rows);
+
+  // Solo cambió el "antes" de la tienda: queda en el historial, pero no es un cambio de precio.
+  if (!hasPriceChanged(previousTracked, nextTracked)) return null;
 
   return {
     productId,
@@ -194,6 +198,14 @@ const scrapeStore = async (store: any): Promise<ScrapeResult> => {
   }
 
   if (alertsQueued) logger.info(`${store.name}: ${alertsQueued} avisos de bajada de precio en cola`)
+
+  // Ofertas de la marca al día con lo recién scrapeado (precio, "antes" de la tienda y stock).
+  try {
+    const deals = await refreshDeals({ brand: brand._id });
+    logger.info(`${store.name}: ${deals.active} productos en oferta (${deals.changed} cambios)`)
+  } catch (err: any) {
+    logger.error(`No se pudieron recalcular las ofertas de ${store.name}: ${err?.message ?? err}`);
+  }
 
   // Puedes optar por upsert por URL; aquí haremos insertMany simple:
   if (updated === 0) return { ok: true, count: 0, priceChanges: 0 };

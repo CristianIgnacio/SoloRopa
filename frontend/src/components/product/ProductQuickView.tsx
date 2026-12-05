@@ -12,6 +12,8 @@ import VariantSelector from "./VariantSelector"
 import type { Product } from "../../Types/Types"
 import { useProductEvents } from "../../Hooks/useProductEvents"
 import { showsLowest30d } from "../../utils/priceHistory"
+import { getDiscount } from "../../utils/discount"
+import DealBadge from "../ui/DealBadge"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faXmark, faArrowTrendDown, faArrowUpRightFromSquare, faTag } from "@fortawesome/free-solid-svg-icons"
 
@@ -56,6 +58,10 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
     }
 
     if (!product) return null
+
+    // La oferta es del precio "desde": no se muestra junto a una talla más cara.
+    const discount = getDiscount(product)
+    const shownDiscount = discount && (selectedVariant?.price ?? product.price) === discount.price ? discount : null
 
     const images = product.images
     const canonicalList = allCanonicalTags(product)
@@ -144,9 +150,10 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
                         ${(selectedVariant?.price ?? product.price)?.toLocaleString("es-CL")}
                     </p>
 
-                    {selectedVariant?.comparePrice && (
-                        <p className="text-sm text-slate-500 line-through">
-                            ${selectedVariant.comparePrice.toLocaleString("es-CL")}
+                    {shownDiscount && (
+                        <p className="flex items-center gap-2 text-sm text-slate-500">
+                            <span className="line-through">${shownDiscount.originalPrice.toLocaleString("es-CL")}</span>
+                            <DealBadge discount={shownDiscount} />
                         </p>
                     )}
 

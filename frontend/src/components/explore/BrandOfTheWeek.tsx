@@ -9,6 +9,7 @@ import FavoriteButton from "../ui/FavoriteButton";
 import BrandLogo from "../ui/BrandLogo";
 import { BRAND_PHOTOS } from "../../data/exploreImages";
 import { getDiscount } from "../../utils/discount";
+import DealBadge from "../ui/DealBadge";
 import { brandRotation, weekRangeLabel } from "../../utils/brandOfTheWeek";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faArrowRight } from "@fortawesome/free-solid-svg-icons";
@@ -181,11 +182,7 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
 
-                  {discount && (
-                    <span className="absolute left-2 top-2 bg-yellow-400 px-1.5 py-0.5 text-xs font-black text-black">
-                      -{discount.percent}%
-                    </span>
-                  )}
+                  {discount && <DealBadge discount={discount} className="absolute left-2 top-2" />}
 
                   <div className="absolute right-2 top-2 transition-opacity md:opacity-0 md:group-hover:opacity-100">
                     <FavoriteButton productId={product.id} />
@@ -197,7 +194,7 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
                       {product.title}
                     </p>
                     <p className="flex items-baseline gap-2 text-xs font-extrabold text-black sm:text-sm">
-                      ${product.price?.toLocaleString("es-CL")}
+                      ${(discount?.price ?? product.price)?.toLocaleString("es-CL")}
                       {discount && (
                         <span className="text-[10px] font-semibold text-slate-500 line-through sm:text-xs">
                           ${discount.originalPrice.toLocaleString("es-CL")}

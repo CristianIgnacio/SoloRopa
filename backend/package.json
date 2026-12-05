@@ -14,7 +14,8 @@
     "detectPlatform": "ts-node src/scrapers/scripts/detectPlatform.ts",
     "brands": "ts-node src/scrapers/scripts/seedBrands.ts",
     "price-history:seed": "ts-node src/scrapers/scripts/seedPriceHistory.ts",
-    "scrape:all": "ts-node src/scrapers/scripts/scrapeAll.ts"
+    "scrape:all": "ts-node src/scrapers/scripts/scrapeAll.ts",
+    "deals:refresh": "ts-node src/scrapers/scripts/refreshDeals.ts"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

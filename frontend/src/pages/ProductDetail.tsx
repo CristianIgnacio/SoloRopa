@@ -16,6 +16,8 @@ import ShareButton from "../components/ui/ShareButton"
 import LowestPriceBadge from "../components/ui/LowestPriceBadge"
 import PriceHistoryPanel from "../components/product/PriceHistoryPanel"
 import { showsLowest30d } from "../utils/priceHistory"
+import { describeDiscount, getDiscount } from "../utils/discount"
+import DealBadge from "../components/ui/DealBadge"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faArrowUpRightFromSquare, faArrowLeft, faTag } from "@fortawesome/free-solid-svg-icons"
 
@@ -93,6 +95,9 @@ export default function ProductDetail() {
 
   const images = product.images
   const displayedPrice = selectedVariant?.price ?? product.price
+  // La oferta es del precio "desde": no se muestra junto a una talla más cara.
+  const discount = getDiscount(product)
+  const shownDiscount = discount && displayedPrice === discount.price ? discount : null
   const canonicalList = allCanonicalTags(product)
   const displayTags = [...new Set([...(product.tags ?? []), ...canonicalList])].slice(0, 16)
 
@@ -185,13 +190,19 @@ export default function ProductDetail() {
             <p className="text-3xl font-bold text-slate-900">
               ${displayedPrice?.toLocaleString("es-CL")}
             </p>
-            {selectedVariant?.comparePrice && (
-              <p className="mb-1 text-lg text-slate-500 line-through">
-                ${selectedVariant.comparePrice.toLocaleString("es-CL")}
-              </p>
+            {shownDiscount && (
+              <>
+                <p className="mb-1 text-lg text-slate-500 line-through">
+                  ${shownDiscount.originalPrice.toLocaleString("es-CL")}
+                </p>
+                <DealBadge discount={shownDiscount} variant="detail" className="mb-1" />
+              </>
             )}
             {showsLowest30d(product.priceStats, displayedPrice) && (
               <LowestPriceBadge variant="detail" className="mb-1" />
+            )}
+            {shownDiscount && (
+              <p className="w-full text-xs font-semibold text-slate-500">{describeDiscount(shownDiscount)}.</p>
             )}
           </div>
 

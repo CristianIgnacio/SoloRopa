@@ -1,7 +1,8 @@
 import mongoose, { model, Schema, Types } from "mongoose"
 
-// Una fila por cada cambio del precio "desde" de un producto (ver utils/priceTracking).
-// Si el precio no cambia entre scrapes, no se agrega nada.
+// Una fila por cada cambio del precio "desde" de un producto o de su comparePrice (ver utils/priceTracking).
+// Si nada cambia entre scrapes, no se agrega nada. Para el gráfico y priceStats se juntan las
+// filas seguidas con el mismo precio (services/priceHistory).
 export interface IPriceHistory {
   product: Types.ObjectId;
   price: number;

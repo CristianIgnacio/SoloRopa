@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faSearch, faFilter, faTimes, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons"
 
 const PAGE_SIZE = 24
+const DEAL_SORTS = ["dealStartedAt", "dealPercent"]
 
 const CATEGORIES = ["poleras", "polerones", "pantalones", "shorts", "chaquetas", "zapatillas", "accesorios", "otros"]
 const GENDERS    = ["hombre", "mujer", "unisex"]
@@ -273,12 +274,18 @@ export default function Search() {
               <select
                 className="w-full border-2 border-black p-3 font-bold uppercase text-black outline-none"
                 value={sort}
-                onChange={(e) => setSort(e.target.value)}
+                onChange={(e) => {
+                  setSort(e.target.value)
+                  // Ordenar por oferta solo tiene sentido entre productos en oferta
+                  if (DEAL_SORTS.includes(e.target.value)) setOnSale(true)
+                }}
               >
                 <option value="createdAt">Más Nuevos</option>
                 <option value="trendingScore">Populares</option>
                 <option value="price-asc">Precio (Menor a Mayor)</option>
                 <option value="price-desc">Precio (Mayor a Menor)</option>
+                <option value="dealStartedAt">Ofertas más recientes</option>
+                <option value="dealPercent">Mayor descuento</option>
               </select>
             </div>
 
