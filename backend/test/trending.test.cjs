@@ -65,3 +65,13 @@ test("tope por marca: salta los que pasan el tope y completa una lista existente
   // Sin tope se completa con lo que faltaba, sin repetir.
   assert.deepEqual(pickWithBrandCap(candidates, 5, Infinity, first).map((x) => x.id), ["1", "2", "4", "3", "5"]);
 });
+
+test("sin sesión, una misma red suma como máximo 10 personas por producto y día", () => {
+  const anon = (i, ip) => ({ ...signal("a", "view", `visitante-${i}`, 0), ip });
+  const signals = [
+    ...Array.from({ length: 15 }, (_, i) => anon(i, "red-1")),
+    anon(99, "red-2"),
+    signal("a", "view", "usuario-con-sesion", 0), // con sesión no tiene tope
+  ];
+  assert.equal(computeTrendingScores(signals, now, old).get("a"), 12);
+});

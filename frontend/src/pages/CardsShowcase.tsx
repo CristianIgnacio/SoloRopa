@@ -12,6 +12,7 @@ import EditorialProductCard from "../components/explore/EditorialProductCard"
 import FavoriteItemCard from "../components/wishlist/FavoriteItemCard"
 import WishlistCard from "../components/wishlist/WishlistCard"
 import ProductQuickView from "../components/product/ProductQuickView"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 
 type ShowcaseItem = {
   id: string
@@ -153,6 +154,7 @@ export default function CardsShowcase() {
   const sample = products.slice(0, 4)
 
   return (
+    <InteractionSourceSection source="catalogo-cards">
     <section className="mx-auto max-w-7xl px-4 pb-20 pt-8">
       <header className="mb-8 border-b-4 border-black pb-4">
         <h1 className="text-4xl font-black uppercase leading-none tracking-tighter text-black md:text-6xl">
@@ -255,5 +257,6 @@ export default function CardsShowcase() {
 
       <ProductQuickView product={quickView} open={!!quickView} onClose={() => setQuickView(null)} />
     </section>
+    </InteractionSourceSection>
   )
 }

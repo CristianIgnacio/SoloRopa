@@ -19,6 +19,7 @@ import { useInfiniteScroll } from "../Hooks/useInfiniteScroll"
 import ProductCardHover from "../components/product/ProductCardHover"
 import ProductCardSkeleton from "../components/product/ProductCardSkeleton"
 import Footer from "../components/layout/Footer"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 
 const PAGE_SIZE = 24
 /** Páginas que se cargan solas con el scroll; después aparece el botón "Cargar más" para llegar al footer */
@@ -167,38 +168,46 @@ export default function Explore() {
         ) : (
           <>
             {/* NUEVAS LLEGADAS */}
-            <HorizontalSection
-              title="Nuevas llegadas"
-              products={newestProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?sort=createdAt"
-            />
+            <InteractionSourceSection source="explore-nuevas-llegadas">
+              <HorizontalSection
+                title="Nuevas llegadas"
+                products={newestProducts}
+                onProductClick={openQuickView}
+                viewMoreLink="/search?sort=createdAt"
+              />
+            </InteractionSourceSection>
 
             {/* COLECCIONES POR TENDENCIA — oculta por ahora */}
             {/* <TrendCollections /> */}
 
             {/* MARCA DE LA SEMANA */}
             {/* Cambia cada lunes según la rotación de marcas (utils/brandOfTheWeek) */}
-            <BrandOfTheWeek brands={brands} onProductClick={openQuickView} />
+            <InteractionSourceSection source="explore-marca-semana">
+              <BrandOfTheWeek brands={brands} onProductClick={openQuickView} />
+            </InteractionSourceSection>
 
             {/* ÚLTIMAS OFERTAS: solo rebajas reales (Product.deal), las más recientes primero */}
-            <HorizontalSection
-              title="Últimas ofertas"
-              products={saleProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?onSale=true&sort=dealStartedAt"
-            />
+            <InteractionSourceSection source="explore-ofertas">
+              <HorizontalSection
+                title="Últimas ofertas"
+                products={saleProducts}
+                onProductClick={openQuickView}
+                viewMoreLink="/search?onSale=true&sort=dealStartedAt"
+              />
+            </InteractionSourceSection>
 
             {/* LOOKS */}
             <LookBanners />
 
             {/* EN TENDENCIA: interés de los últimos 14 días (backend/src/utils/trending) */}
-            <HorizontalSection
-              title="En tendencia"
-              products={featuredProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?sort=trendingScore"
-            />
+            <InteractionSourceSection source="explore-tendencia">
+              <HorizontalSection
+                title="En tendencia"
+                products={featuredProducts}
+                onProductClick={openQuickView}
+                viewMoreLink="/search?sort=trendingScore"
+              />
+            </InteractionSourceSection>
 
             {/* MARCAS */}
             <BrandGrid brands={brands} />
@@ -245,6 +254,7 @@ export default function Explore() {
           </div>
         ) : (
           products.length > 0 && (
+            <InteractionSourceSection source="explore-todos">
             <ProductMasonry
               products={products}
               imageMode="natural"
@@ -259,6 +269,7 @@ export default function Explore() {
                 />
               )}
             />
+            </InteractionSourceSection>
           )
         )}
 

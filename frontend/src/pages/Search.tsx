@@ -8,6 +8,7 @@ import ProductCardSkeleton from "../components/product/ProductCardSkeleton"
 import ProductQuickView from "../components/product/ProductQuickView"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faSearch, faFilter, faTimes, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 
 const PAGE_SIZE = 24
 const DEAL_SORTS = ["dealStartedAt", "dealPercent"]
@@ -601,15 +602,17 @@ export default function Search() {
 
           {/* Grid de productos */}
           {products.length > 0 && (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {products.map(product => (
-                <ProductCardHover
-                  key={product.id}
-                  product={product}
-                  onClick={() => setQuickViewProduct(product)}
-                />
-              ))}
-            </div>
+            <InteractionSourceSection source="busqueda">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {products.map(product => (
+                  <ProductCardHover
+                    key={product.id}
+                    product={product}
+                    onClick={() => setQuickViewProduct(product)}
+                  />
+                ))}
+              </div>
+            </InteractionSourceSection>
           )}
 
           {/* PAGINACIÓN NUMÉRICA */}

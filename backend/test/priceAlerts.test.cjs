@@ -94,7 +94,8 @@ test("el correo trae precios, link al producto, etiqueta y link para desuscribir
   assert.match(html, /\$24\.990/);
   assert.match(html, /-17%/);
   assert.match(html, /Mínimo en 30 días/);
-  assert.match(html, /href="https:\/\/soloropa\.test\/producto\/abc123"/);
+  assert.match(html, /href="https:\/\/soloropa\.test\/producto\/abc123\?src=alerta-precio"/);
+  assert.match(text, /https:\/\/soloropa\.test\/producto\/abc123\?src=alerta-precio/);
   assert.match(html, /href="https:\/\/soloropa\.test\/desuscribir\?token=t&amp;x=1"/);
   assert.match(text, /\$29\.990 → \$24\.990 \(-17%\)/);
   assert.match(text, /Dejar de recibir estos avisos: https:\/\/soloropa\.test\/desuscribir\?token=t&x=1/);

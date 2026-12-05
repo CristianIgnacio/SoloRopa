@@ -23,17 +23,24 @@ export type TrendingRefreshStats = {
 
 async function loadSignals(since: Date): Promise<TrendingSignal[]> {
   // Una fila por persona, producto, tipo y día (el cálculo cuenta una vez al día de todas formas).
-  const events = await ProductEvent.aggregate<{ _id: { productId: unknown; type: "view" | "click"; actor: string }; at: Date }>([
+  const events = await ProductEvent.aggregate<{
+    _id: { productId: unknown; type: "view" | "click"; actor: string; anonymous: boolean };
+    at: Date;
+    ip: string;
+  }>([
     { $match: { createdAt: { $gte: since }, type: { $in: ["view", "click"] } } },
     {
       $group: {
         _id: {
           productId: "$productId",
           type: "$type",
-          actor: { $ifNull: [{ $toString: "$userId" }, "$ip"] },
+          // La cuenta si hay sesión; si no, el navegador (visitorId); si tampoco, la red.
+          actor: { $ifNull: [{ $toString: "$userId" }, "$visitorId", "$ip"] },
+          anonymous: { $eq: [{ $ifNull: ["$userId", null] }, null] },
           day: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
         },
         at: { $max: "$createdAt" },
+        ip: { $first: "$ip" },
       },
     },
   ]);
@@ -47,7 +54,13 @@ async function loadSignals(since: Date): Promise<TrendingSignal[]> {
   ]);
 
   return [
-    ...events.map((e) => ({ productId: String(e._id.productId), type: e._id.type, actor: e._id.actor, at: e.at })),
+    ...events.map((e) => ({
+      productId: String(e._id.productId),
+      type: e._id.type,
+      actor: e._id.actor,
+      at: e.at,
+      ip: e._id.anonymous ? e.ip : undefined,
+    })),
     ...favorites.map((f) => ({ productId: String(f._id.productId), type: "favorite" as const, actor: String(f._id.userId), at: f.at })),
   ];
 }

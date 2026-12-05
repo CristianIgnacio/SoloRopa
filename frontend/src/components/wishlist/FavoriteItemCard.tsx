@@ -6,6 +6,7 @@ import wishlistServices from "../../services/wishlist"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faTrashCan } from "@fortawesome/free-solid-svg-icons"
 import type { Product } from "../../Types/Types"
+import { useInteractionSource } from "../../Hooks/useInteractionSource"
 
 type Props = {
   item: Product
@@ -15,6 +16,8 @@ type Props = {
 
 export default function FavoriteItemCard({ item, wishlistId, onRemoved }: Props) {
     const {loadFavorites} = useWishlistStore()
+    // La página de detalle registra la visita con el origen de la lista (favoritos, lista, vistos-recientemente).
+    const source = useInteractionSource()
 
     const handleRemove = async (e: React.MouseEvent) => {
         e.preventDefault()
@@ -27,6 +30,7 @@ export default function FavoriteItemCard({ item, wishlistId, onRemoved }: Props)
   return (
     <Link
       to={`/producto/${item.id}`}
+      state={{ source }}
       className="group relative cursor-pointer overflow-hidden rounded-none border-2 border-black bg-white shadow-none transition-all hover:-translate-y-1 hover:shadow-[6px_6px_0_0_#000]"
     >
       <ProductImage
