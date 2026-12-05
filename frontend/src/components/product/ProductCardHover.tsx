@@ -4,7 +4,6 @@ import ProductImage from "../ui/ProductImage"
 import FavoriteButton from "../ui/FavoriteButton"
 import SaveButton from "../ui/SaveButton"
 import type { Product } from "../../Types/Types"
-import { useProductEvents } from "../../Hooks/useProductEvents"
 import { showsLowest30d } from "../../utils/priceHistory"
 import LowestPriceBadge from "../ui/LowestPriceBadge"
 import DealBadge from "../ui/DealBadge"
@@ -22,11 +21,9 @@ type Props = {
 }
 
 export default function ProductCardHover({ product, onClick, imageMode = "fixed", variant = "default" }: Props) {
-    const { trackClick } = useProductEvents(product.id)
     const [imageLoaded, setImageLoaded] = useState(false)
 
     const handleInternalClick = () => {
-        trackClick()
         onClick?.()
     }
 

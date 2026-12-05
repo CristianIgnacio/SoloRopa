@@ -40,7 +40,7 @@ export default function ProductDetail() {
   const [activeImage, setActiveImage] = useState(0)
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
-  const { trackView, trackClick } = useProductEvents(product?.id)
+  const { trackView, trackStoreClick } = useProductEvents(product?.id)
 
   const variantsState = useProductVariants(product)
   const { selectedVariant } = variantsState
@@ -237,7 +237,7 @@ export default function ProductDetail() {
 
           <button
             onClick={() => {
-              trackClick()
+              trackStoreClick()
               window.open(product.url, "_blank", "noopener,noreferrer")
             }}
             className="flex w-full items-center justify-center gap-2 border-4 border-black bg-black px-8 py-4 text-lg font-black uppercase tracking-widest text-white shadow-[4px_4px_0_0_#000] transition-all hover:-translate-y-1 hover:bg-yellow-400 hover:text-black hover:shadow-[8px_8px_0_0_#000] active:translate-y-0 active:shadow-none"

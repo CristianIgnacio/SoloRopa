@@ -11,7 +11,7 @@ export const NEW_ARRIVAL_BOOST = 1.5;       // ...suben un poco si ya tienen int
 
 export const TRENDING_WEIGHTS = {
   view: 1,      // abrir el producto (QuickView o página de detalle)
-  click: 2,     // click en la tarjeta o en "Comprar en tienda"
+  click: 3,     // "Comprar en tienda": la señal más clara de interés
   favorite: 5,  // guardarlo en favoritos o en una lista
 } as const;
 

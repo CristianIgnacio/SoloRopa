@@ -3,7 +3,6 @@
 import type { Product } from "../../Types/Types"
 import ProductImage from "../ui/ProductImage"
 import FavoriteButton from "../ui/FavoriteButton"
-import { useProductEvents } from "../../Hooks/useProductEvents"
 import { useWishlistStore } from "../../Hooks/useWishlistStore"
 import { getDiscount } from "../../utils/discount"
 import { showsLowest30d } from "../../utils/priceHistory"
@@ -16,7 +15,6 @@ type Props = {
 }
 
 export default function EditorialProductCard({ product, onClick }: Props) {
-  const { trackClick } = useProductEvents(product.id)
   const isFavorite = useWishlistStore((s) => s.favoriteIds.has(product.id))
   const [first, second] = product.images
   const discount = getDiscount(product)
@@ -29,12 +27,10 @@ export default function EditorialProductCard({ product, onClick }: Props) {
       role="button"
       tabIndex={0}
       onClick={() => {
-        trackClick()
         onClick?.()
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          trackClick()
           onClick?.()
         }
       }}

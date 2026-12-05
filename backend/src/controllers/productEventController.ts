@@ -18,6 +18,11 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
         return res.status(400).json({ message: "Invalid event type" })
     }
 
+    // Favoritos solo con sesión: sin esto cualquiera podría inflar favoritesCount mandando eventos sueltos.
+    if (["favorite", "unfavorite"].includes(type) && !userId) {
+        return res.status(401).json({ message: "Necesitas iniciar sesión para guardar favoritos" })
+    }
+
     // --- Lógica Anti-Spam / Sincronización ---
     // Solo para vistas y clicks (acciones repetitivas). 
     // Favoritos no se saltan para mantener sincronía con el estado actual.
@@ -43,7 +48,7 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
                 await ProductEventModel.updateOne({ _id: existingEvent._id }, { $set: { userId } })
             }
         }
-    } else if (["favorite", "unfavorite"].includes(type) && userId) {
+    } else {
         // Para favoritos, evitamos sumar/restar múltiples veces seguidas de forma descontrolada
         // Verificamos si el último evento de este usuario fue del mismo tipo
         const lastEvent = await ProductEventModel.findOne({

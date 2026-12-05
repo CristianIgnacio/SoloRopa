@@ -36,7 +36,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
     const [activeImage, setActiveImage] = useState(0)
     const navigate = useNavigate()
 
-    const { trackView, trackClick } = useProductEvents(product?.id)
+    const { trackView, trackStoreClick } = useProductEvents(product?.id)
 
     const variantsState = useProductVariants(product, open)
     const { selectedVariant, resetVariants } = variantsState
@@ -211,7 +211,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
 
                 <button
                     onClick={() => {
-                        trackClick()
+                        trackStoreClick()
                         handleClose()
                         window.open(product.url, "_blank", "noopener,noreferrer")
                     }}

@@ -25,7 +25,9 @@ export function useProductEvents(productId?: string) {
     createProductEvent({productId, type : "unfavorite"}).catch(() => {})
   }
 
-  const trackClick = () => {
+  // "click" es solo ir a la tienda ("Comprar en tienda"). Abrir una tarjeta ya cuenta como vista
+  // desde el QuickView o la página de detalle.
+  const trackStoreClick = () => {
     if (!productId) return
     createProductEvent({productId, type : "click"}).catch(() => {})
   }
@@ -34,6 +36,6 @@ export function useProductEvents(productId?: string) {
     trackView,
     trackFavorite,
     trackUnfavorite,
-    trackClick,
+    trackStoreClick,
   }
 }

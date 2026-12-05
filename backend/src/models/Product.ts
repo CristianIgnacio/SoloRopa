@@ -43,7 +43,7 @@ export interface IProduct extends Document {
   // Totales históricos de interacciones (controllers/productEventController)
   viewsCount : number,
   favoritesCount : number,
-  clicksCount : number,
+  clicksCount : number,  // clicks en "Comprar en tienda" (hasta dic. 2026 también contaba abrir la tarjeta)
 
   // Interés de los últimos 14 días (utils/trending), recalculado una vez al día (services/trending)
   trendingScore : number,

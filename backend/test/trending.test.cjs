@@ -18,13 +18,13 @@ test("fuera de la ventana de 14 días no cuenta", () => {
   assert.equal(scores.has("a"), false);
 });
 
-test("pesos: vista 1, click 2, favorito 5", () => {
+test("pesos: vista 1, click a la tienda 3, favorito 5", () => {
   const scores = computeTrendingScores([
     signal("a", "view", "u1", 0),
     signal("a", "click", "u1", 0),
     signal("a", "favorite", "u1", 0),
   ], now, old);
-  assert.equal(scores.get("a"), 8);
+  assert.equal(scores.get("a"), 9);
 });
 
 test("la misma persona suma una vista por día y un favorito en toda la ventana", () => {

@@ -1,6 +1,5 @@
 import type { Product } from "../../Types/Types"
 import ProductImage from "../ui/ProductImage"
-import { useProductEvents } from "../../Hooks/useProductEvents"
 import FavoriteButton from "../ui/FavoriteButton"
 
 type Props = {
@@ -9,10 +8,8 @@ type Props = {
 }
 
 export default function ProductShowcaseCard({ product, onClick }: Props) {
-  const { trackClick } = useProductEvents(product.id)
 
   const handleInternalClick = () => {
-    trackClick()
     onClick?.()
   }
 
