@@ -3,6 +3,7 @@ import { Response, Request, NextFunction } from "express";
 import { getPriceRows } from "../services/priceHistory";
 import { computePriceStats, getPriceWindow, parseHistoryDays } from "../utils/priceTracking";
 import { pickWithBrandCap } from "../utils/trending";
+import { initialLoadEnd, NEW_ARRIVALS_MIN_CATEGORY_CONFIDENCE, selectNewArrivals } from "../utils/newArrivals";
 
 const SIZE_ALIASES: Record<string, string[]> = {
   XXL: ['XXL', '2XL'],
@@ -257,15 +258,72 @@ const getTrendingProducts = async (req: Request, res: Response, next: NextFuncti
   }
 }
 
-// Obtener los productos más nuevos (para sección curatorial)
+// Primer producto de cada marca = cuándo se empezó a scrapear. Cambia solo al sumar marcas, así que
+// basta con recalcularlo cada hora.
+const BRAND_FIRST_SEEN_TTL_MS = 60 * 60 * 1000
+let brandFirstSeenCache: { at: number; byBrand: Map<string, Date> } | null = null
+
+const getBrandFirstSeen = async (): Promise<Map<string, Date>> => {
+  if (brandFirstSeenCache && Date.now() - brandFirstSeenCache.at < BRAND_FIRST_SEEN_TTL_MS) {
+    return brandFirstSeenCache.byBrand
+  }
+  const rows = await Product.aggregate<{ _id: unknown; first: Date }>([
+    { $group: { _id: "$brand", first: { $min: "$createdAt" } } },
+  ])
+  const byBrand = new Map(rows.filter(r => r.first).map(r => [String(r._id), r.first]))
+  brandFirstSeenCache = { at: Date.now(), byBrand }
+  return byBrand
+}
+
+// Nuevas llegadas (reglas en utils/newArrivals): prendas que aparecieron después de la carga inicial de
+// su marca, con stock, precio y categoría reconocida; a lo más 3 por marca e intercaladas. Si no
+// alcanzan, se completa con lo más nuevo que cumpla la calidad aunque sea de una carga inicial.
 const getNewestProducts = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const limit = Math.min(50, Number(req.query.limit) || 15)
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 15))
+    const poolSize = limit * 20
+    const quality = {
+      ...LISTABLE_FILTER,
+      inStock: true,
+      price: { $gt: 0 },
+      categoryConfidence: { $gte: NEW_ARRIVALS_MIN_CATEGORY_CONFIDENCE },
+    }
+    const toCandidates = (docs: { _id: unknown; brand: unknown; createdAt?: Date; trendingScore?: number }[]) =>
+      docs.map(doc => ({
+        id: String(doc._id),
+        brand: String(doc.brand),
+        createdAt: doc.createdAt ?? new Date(0),
+        trendingScore: doc.trendingScore ?? 0,
+      }))
+    const fields = { brand: 1, createdAt: 1, trendingScore: 1 }
 
-    const products = await Product.find(LISTABLE_FILTER)
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .populate("brand")
+    const firstSeen = await getBrandFirstSeen()
+    const afterInitialLoad = [...firstSeen].map(([brand, first]) => ({
+      brand,
+      createdAt: { $gt: initialLoadEnd(first) },
+    }))
+
+    const candidates = afterInitialLoad.length === 0 ? [] : toCandidates(
+      await Product.find({ ...quality, $or: afterInitialLoad }, fields)
+        .sort({ createdAt: -1 })
+        .limit(poolSize)
+        .lean()
+    )
+
+    let fallback: typeof candidates = []
+    if (candidates.length < limit) {
+      fallback = toCandidates(
+        await Product.find({ ...quality, _id: { $nin: candidates.map(c => c.id) } }, fields)
+          .sort({ createdAt: -1 })
+          .limit(poolSize)
+          .lean()
+      )
+    }
+
+    const picked = selectNewArrivals(candidates, limit, fallback)
+    const docs = await Product.find({ _id: { $in: picked.map(p => p.id) } }).populate("brand")
+    const byId = new Map(docs.map(doc => [String(doc._id), doc]))
+    const products = picked.map(p => byId.get(p.id)).filter(Boolean)
 
     res.json({ success: true, data: products })
 
