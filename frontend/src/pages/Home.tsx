@@ -2,11 +2,11 @@ import { useEffect, useState, useCallback, useRef } from "react"
 import productsServices from "../services/products"
 import type { Product } from "../Types/Types"
 import ProductMasonry, { ProductMasonrySkeleton } from "../components/product/ProductMansory"
-// import { productsMock } from "../mocks/products.mocks"
 import { useInfiniteScroll } from "../Hooks/useInfiniteScroll"
 import ProductQuickView from "../components/product/ProductQuickView"
 // import ProductCardDots from "../components/product/ProductCardDots"
 import ProductCardHover from "../components/product/ProductCardHover"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 // import ProductCard from "../components/product/ProductCard"
 
 const PAGE_SIZE = 20
@@ -74,15 +74,17 @@ const Home = () => {
 
             {/* Grid Principal */}
             {products.length > 0 && (
-                <ProductMasonry
-                    products={products}
-                    imageMode="natural"
-                    mobileColumns={2}
-                    breakpointCols={HOME_COLUMNS}
-                    renderItem={(product, imageMode) => (
-                        <ProductCardHover key={product.id} product={product} imageMode={imageMode} variant="clean" onClick={() => setQuickViewProduct(product)}/>
-                    )}
-                />
+                <InteractionSourceSection source="feed">
+                    <ProductMasonry
+                        products={products}
+                        imageMode="natural"
+                        mobileColumns={2}
+                        breakpointCols={HOME_COLUMNS}
+                        renderItem={(product, imageMode) => (
+                            <ProductCardHover key={product.id} product={product} imageMode={imageMode} variant="clean" onClick={() => setQuickViewProduct(product)}/>
+                        )}
+                    />
+                </InteractionSourceSection>
             )}
 
             {/* Scroll Infinito Carga */}

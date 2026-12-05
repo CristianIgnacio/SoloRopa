@@ -11,7 +11,11 @@ import { useProductVariants } from "../../Hooks/useProductVariants"
 import VariantSelector from "./VariantSelector"
 import type { Product } from "../../Types/Types"
 import { useProductEvents } from "../../Hooks/useProductEvents"
+import { InteractionSourceContext, useInteractionSource, useOpenedFromStore } from "../../Hooks/useInteractionSource"
+import type { InteractionSource } from "../../utils/interactionSources"
 import { showsLowest30d } from "../../utils/priceHistory"
+import { getDiscount } from "../../utils/discount"
+import DealBadge from "../ui/DealBadge"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faXmark, faArrowTrendDown, faArrowUpRightFromSquare, faTag } from "@fortawesome/free-solid-svg-icons"
 
@@ -34,16 +38,27 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
     const [activeImage, setActiveImage] = useState(0)
     const navigate = useNavigate()
 
-    const { trackView, trackClick } = useProductEvents(product?.id)
+    const { trackView, trackStoreClick } = useProductEvents(product?.id)
+    // De dónde se abrió: la sección donde se hizo click. Lo heredan los botones de adentro
+    // (favorito, guardar) y la página de detalle si se sigue a "Ver en detalle".
+    // Se fija una vez por apertura, durante el render (estado derivado de props, como recomienda React).
+    const sectionSource = useInteractionSource()
+    const openKey = open && product?.id ? product.id : null
+    const [opened, setOpened] = useState<{ key: string | null; source: InteractionSource | null }>({ key: null, source: null })
+    if (opened.key !== openKey) {
+        setOpened({ key: openKey, source: openKey ? useOpenedFromStore.getState().openedFrom ?? sectionSource : null })
+    }
+    const source = opened.source
 
     const variantsState = useProductVariants(product, open)
     const { selectedVariant, resetVariants } = variantsState
 
     useEffect(() => {
-        if (product?.id && open) {
-            trackView()
-        }
-    }, [product?.id, open])
+        if (!opened.key) return
+        // Ya se usó: un QuickView abierto después sin click en una sección no debe heredarlo.
+        useOpenedFromStore.getState().setOpenedFrom(null)
+        trackView(opened.source)
+    }, [opened])
 
     const resetState = () => {
         setActiveImage(0)
@@ -57,6 +72,10 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
 
     if (!product) return null
 
+    // La oferta es del precio "desde": no se muestra junto a una talla más cara.
+    const discount = getDiscount(product)
+    const shownDiscount = discount && (selectedVariant?.price ?? product.price) === discount.price ? discount : null
+
     const images = product.images
     const canonicalList = allCanonicalTags(product)
     // Combina tags nativos del scraper + canónicos, sin duplicados
@@ -64,6 +83,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
 
     return (
         <Modal open={open} onClose={handleClose}>
+        <InteractionSourceContext.Provider value={source}>
         {/* Botón cerrar */}
         <button
             onClick={handleClose}
@@ -144,9 +164,10 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
                         ${(selectedVariant?.price ?? product.price)?.toLocaleString("es-CL")}
                     </p>
 
-                    {selectedVariant?.comparePrice && (
-                        <p className="text-sm text-slate-500 line-through">
-                            ${selectedVariant.comparePrice.toLocaleString("es-CL")}
+                    {shownDiscount && (
+                        <p className="flex items-center gap-2 text-sm text-slate-500">
+                            <span className="line-through">${shownDiscount.originalPrice.toLocaleString("es-CL")}</span>
+                            <DealBadge discount={shownDiscount} />
                         </p>
                     )}
 
@@ -195,7 +216,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
                 <button
                     onClick={() => {
                         handleClose()
-                        navigate(`/producto/${product.id}`)
+                        navigate(`/producto/${product.id}`, { state: { source } })
                     }}
                     className="flex-1 border-2 border-black bg-white px-4 py-2.5 text-sm font-bold uppercase tracking-widest text-black shadow-[2px_2px_0_0_#000] transition-all hover:-translate-y-1 hover:bg-black hover:text-white hover:shadow-[4px_4px_0_0_#000] active:translate-y-0 active:shadow-none"
                 >
@@ -204,7 +225,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
 
                 <button
                     onClick={() => {
-                        trackClick()
+                        trackStoreClick(source)
                         handleClose()
                         window.open(product.url, "_blank", "noopener,noreferrer")
                     }}
@@ -216,6 +237,7 @@ export default function ProductQuickView({ product, open, onClose }: Props) {
             </div>
             </div>
         </div>
+        </InteractionSourceContext.Provider>
         </Modal>
     )
 }

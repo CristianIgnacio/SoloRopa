@@ -91,7 +91,7 @@ Base: `http://localhost:3001/api/products`
 | Endpoint | Descripción |
 |---|---|
 | `GET /` | Listado paginado con filtros |
-| `GET /trending` | Productos con mayor `trendingScore` |
+| `GET /trending` | Productos en tendencia: interés de los últimos 14 días (`trendingScore`, recalculado a diario), máx. 3 por marca y con stock |
 | `GET /newest` | Productos más recientes |
 | `GET /:id` | Detalle de un producto |
 | `GET /:id/related` | Relacionados (misma categoría, primero la misma marca) |
@@ -101,13 +101,13 @@ Parámetros de `GET /`:
 | Parámetro | Ejemplo | Descripción |
 |---|---|---|
 | `page`, `limit` | `page=2&limit=20` | Paginación (máx. 100 por página) |
-| `sort`, `order` | `sort=price&order=asc` | `createdAt`, `price`, `trendingScore`, `favoritesCount`, `title` o `random` |
+| `sort`, `order` | `sort=price&order=asc` | `createdAt`, `price`, `trendingScore`, `favoritesCount`, `title`, `dealStartedAt`, `dealPercent` o `random` |
 | `seed` | `sort=random&seed=42` | Semilla del orden aleatorio: la misma semilla da el mismo orden, así las páginas no se repiten |
 | `brand`, `category`, `gender` | `brand=id1,id2` | Uno o varios valores separados por coma |
 | `q` | `q=polerón` | Texto en título, tags o categoría |
 | `minPrice`, `maxPrice` | `minPrice=10000` | Rango de precio |
 | `size` | `size=M,XL` | Tallas con stock (reconoce alias como `XXL`/`2XL`) |
-| `onSale` | `onSale=true` | Solo productos con descuento |
+| `onSale` | `onSale=true` | Solo ofertas reales, comprobadas con el historial de precios ([reglas](./docs/OFERTAS.md)) |
 | `fit`, `style`, `color` | `color=negro` | Filtros sobre `canonicalTags` |
 | `inStock` | `inStock=true` | Solo productos con stock |
 
@@ -243,6 +243,7 @@ npm run brands --prefix backend    # seed de marcas
 * [MongoDB en desarrollo](./docs/MONGODB_DEVELOPMENT.md)
 * [Google Auth en producción](./docs/GOOGLE_AUTH_PRODUCTION.md)
 * [Migración Treino](./docs/TREINO_MIGRATION.md)
+* [Ofertas reales](./docs/OFERTAS.md)
 
 ---
 

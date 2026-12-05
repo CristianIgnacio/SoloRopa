@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react"
 import ProductImage from "../components/ui/ProductImage"
-import { useParams, useNavigate } from "react-router-dom"
+import { useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom"
 import type { Product } from "../Types/Types"
 import productService from "../services/products"
 import { useProductEvents } from "../Hooks/useProductEvents"
@@ -16,6 +16,11 @@ import ShareButton from "../components/ui/ShareButton"
 import LowestPriceBadge from "../components/ui/LowestPriceBadge"
 import PriceHistoryPanel from "../components/product/PriceHistoryPanel"
 import { showsLowest30d } from "../utils/priceHistory"
+import { describeDiscount, getDiscount } from "../utils/discount"
+import DealBadge from "../components/ui/DealBadge"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
+import { InteractionSourceContext } from "../Hooks/useInteractionSource"
+import { isInteractionSource, type InteractionSource } from "../utils/interactionSources"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faArrowUpRightFromSquare, faArrowLeft, faTag } from "@fortawesome/free-solid-svg-icons"
 
@@ -28,9 +33,23 @@ const allCanonicalTags = (product: Product): string[] => {
     .flat() as string[]
 }
 
+/**
+ * De dónde llegó la persona: el QuickView o la lista que la trajo (state de la navegación), el
+ * ?src= de un link compartido o de un correo, o "directo" si no hay nada.
+ */
+const arrivalSource = (state: unknown, src: string | null): InteractionSource => {
+  const fromState = (state as { source?: unknown } | null)?.source
+  if (isInteractionSource(fromState)) return fromState
+  if (isInteractionSource(src)) return src
+  return "directo"
+}
+
 export default function ProductDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const source = arrivalSource(location.state, searchParams.get("src"))
   const [product, setProduct] = useState<Product | null>(null)
   const [related, setRelated] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -38,7 +57,7 @@ export default function ProductDetail() {
   const [activeImage, setActiveImage] = useState(0)
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
-  const { trackView, trackClick } = useProductEvents(product?.id)
+  const { trackView, trackStoreClick } = useProductEvents(product?.id)
 
   const variantsState = useProductVariants(product)
   const { selectedVariant } = variantsState
@@ -69,7 +88,7 @@ export default function ProductDetail() {
 
   useEffect(() => {
     if (product?.id) {
-      trackView()
+      trackView(source)
     }
   }, [product?.id])
 
@@ -93,10 +112,14 @@ export default function ProductDetail() {
 
   const images = product.images
   const displayedPrice = selectedVariant?.price ?? product.price
+  // La oferta es del precio "desde": no se muestra junto a una talla más cara.
+  const discount = getDiscount(product)
+  const shownDiscount = discount && displayedPrice === discount.price ? discount : null
   const canonicalList = allCanonicalTags(product)
   const displayTags = [...new Set([...(product.tags ?? []), ...canonicalList])].slice(0, 16)
 
   return (
+    <InteractionSourceContext.Provider value={source}>
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       <button
         onClick={() => navigate(-1)}
@@ -185,13 +208,19 @@ export default function ProductDetail() {
             <p className="text-3xl font-bold text-slate-900">
               ${displayedPrice?.toLocaleString("es-CL")}
             </p>
-            {selectedVariant?.comparePrice && (
-              <p className="mb-1 text-lg text-slate-500 line-through">
-                ${selectedVariant.comparePrice.toLocaleString("es-CL")}
-              </p>
+            {shownDiscount && (
+              <>
+                <p className="mb-1 text-lg text-slate-500 line-through">
+                  ${shownDiscount.originalPrice.toLocaleString("es-CL")}
+                </p>
+                <DealBadge discount={shownDiscount} variant="detail" className="mb-1" />
+              </>
             )}
             {showsLowest30d(product.priceStats, displayedPrice) && (
               <LowestPriceBadge variant="detail" className="mb-1" />
+            )}
+            {shownDiscount && (
+              <p className="w-full text-xs font-semibold text-slate-500">{describeDiscount(shownDiscount)}.</p>
             )}
           </div>
 
@@ -226,7 +255,7 @@ export default function ProductDetail() {
 
           <button
             onClick={() => {
-              trackClick()
+              trackStoreClick(source)
               window.open(product.url, "_blank", "noopener,noreferrer")
             }}
             className="flex w-full items-center justify-center gap-2 border-4 border-black bg-black px-8 py-4 text-lg font-black uppercase tracking-widest text-white shadow-[4px_4px_0_0_#000] transition-all hover:-translate-y-1 hover:bg-yellow-400 hover:text-black hover:shadow-[8px_8px_0_0_#000] active:translate-y-0 active:shadow-none"
@@ -254,15 +283,17 @@ export default function ProductDetail() {
           </div>
 
           {/* Barra horizontal scrolleable en móvil, grid en desktop */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {related.map(rel => (
-              <ProductCardHover
-                key={rel.id}
-                product={rel}
-                onClick={() => setQuickViewProduct(rel)}
-              />
-            ))}
-          </div>
+          <InteractionSourceSection source="relacionados">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {related.map(rel => (
+                <ProductCardHover
+                  key={rel.id}
+                  product={rel}
+                  onClick={() => setQuickViewProduct(rel)}
+                />
+              ))}
+            </div>
+          </InteractionSourceSection>
         </section>
       )}
 
@@ -272,5 +303,6 @@ export default function ProductDetail() {
         onClose={() => setQuickViewProduct(null)}
       />
     </main>
+    </InteractionSourceContext.Provider>
   )
 }

@@ -23,7 +23,21 @@ export interface Product {
   createdAt: Date;
   updateAt: Date;
   priceStats?: PriceStats | null; // resumen del historial; null/ausente = sin historial
+  deal?: Deal | null;             // oferta real calculada en el backend; null/ausente = no está en oferta
   raw?: any;          // guarda el JSON/HTML bruto si quieres
+}
+
+/**
+ * Oferta real del precio "desde" (backend/src/utils/deals). `source`:
+ * "history" = comprobada con nuestro historial; "store" = según el precio "antes" de la tienda.
+ */
+export interface Deal {
+  price: number;
+  referencePrice: number;
+  percent: number;
+  source: "history" | "store";
+  startedAt: string | null; // null = ya estaba rebajado cuando empezamos a seguirlo
+  activeSince: string;
 }
 
 /** Resumen de los últimos 30 días del precio "desde" (el más bajo entre variantes). */

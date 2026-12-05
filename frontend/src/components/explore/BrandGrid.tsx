@@ -7,16 +7,18 @@ import BrandLogo from "../ui/BrandLogo"
 import { BRANDS_BANNER_IMAGE } from "../../data/exploreImages"
 
 type Props = {
-  brands: Brand[]
+  /** null = cargando: la foto y el texto se ven igual, los logos quedan como placeholder */
+  brands: Brand[] | null
 }
 
 const MAX_VISIBLE = 7
 
 export default function BrandGrid({ brands }: Props) {
-  if (brands.length === 0) return null
+  if (brands?.length === 0) return null
 
-  const visible = brands.slice(0, MAX_VISIBLE)
-  const remaining = brands.length - visible.length
+  const loading = brands === null
+  const visible = brands?.slice(0, MAX_VISIBLE) ?? []
+  const remaining = brands ? brands.length - visible.length : 0
 
   return (
     <section className="relative mt-16 overflow-hidden bg-black">
@@ -40,7 +42,7 @@ export default function BrandGrid({ brands }: Props) {
             en SoloRopa
           </h2>
           <p className="max-w-sm text-sm font-medium leading-relaxed text-white/80">
-            {brands.length} marcas locales que están construyendo la escena streetwear en Chile, reunidas en un solo lugar.
+            {loading ? "Las marcas" : `${brands.length} marcas`} locales que están construyendo la escena streetwear en Chile, reunidas en un solo lugar.
           </p>
           <Link
             to="/search"
@@ -52,7 +54,11 @@ export default function BrandGrid({ brands }: Props) {
         </div>
 
         {/* Logos */}
-        <div className="grid w-full grid-cols-4 gap-2 md:max-w-md md:justify-self-end">
+        <div className="grid w-full grid-cols-4 gap-2 md:max-w-md md:justify-self-end" aria-busy={loading}>
+          {loading && Array.from({ length: MAX_VISIBLE + 1 }).map((_, i) => (
+            <div key={i} className="aspect-square animate-pulse bg-white/15 motion-reduce:animate-none" aria-hidden="true" />
+          ))}
+
           {visible.map((brand) => (
             <Link
               key={brand.id}

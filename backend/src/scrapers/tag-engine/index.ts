@@ -1,4 +1,4 @@
-import { CATEGORY_MAPPING, ProductCategory, PRODUCT_CATEGORIES } from "../../constants/productCategories"
+import { CATEGORY_MAPPING, ProductCategory } from "../../constants/productCategories"
 import { COLOR_MAPPING, FIT_MAPPING, GENDER_MAPPING, STYLE_MAPPING } from "../../constants/tagMappings"
 import { Category, Fit, Style, Color, Gender } from "../domain/enums"
 import { CanonicalTags } from "../domain/Tag"

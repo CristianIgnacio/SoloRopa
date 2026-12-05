@@ -10,6 +10,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faGlobe, faLock, faEllipsisVertical, faPen, faTrash } from "@fortawesome/free-solid-svg-icons"
 import { useNavigate } from "react-router-dom"
 import CreateWishlistModal from "../components/wishlist/CreateWishlistModal"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
+import type { InteractionSource } from "../utils/interactionSources"
 
 export default function FavoritesDetail() {
   const { id } = useParams()
@@ -98,6 +100,10 @@ export default function FavoritesDetail() {
 
   const isOwner = user?.id === ownerId;
   const isPublic = wishlist.visibility === "public"
+  // Las listas de sistema antiguas pueden no tener isSystem: "Vistos Recientemente" se reconoce por el nombre.
+  const listSource: InteractionSource = wishlist.isDefault
+    ? "favoritos"
+    : wishlist.name === "Vistos Recientemente" ? "vistos-recientemente" : "lista"
   const newestItemsFirst = [...wishlist.items].sort(
     (a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime()
   )
@@ -188,16 +194,18 @@ export default function FavoritesDetail() {
       {wishlist.items.length === 0 ? (
         <p className="text-sm font-bold uppercase tracking-widest text-slate-500">No hay productos aún.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {newestItemsFirst.map((item: WishlistItem) => (
-            <FavoriteItemCard
-              key={item.productId.id}
-              item={item.productId}
-              wishlistId={wishlist.id}
-              onRemoved={(productId) => onRemoved(productId)}
-            />
-          ))}
-        </div>
+        <InteractionSourceSection source={listSource}>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {newestItemsFirst.map((item: WishlistItem) => (
+              <FavoriteItemCard
+                key={item.productId.id}
+                item={item.productId}
+                wishlistId={wishlist.id}
+                onRemoved={(productId) => onRemoved(productId)}
+              />
+            ))}
+          </div>
+        </InteractionSourceSection>
       )}
       
       {isOwner && (

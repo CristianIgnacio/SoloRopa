@@ -14,11 +14,11 @@ import GridFilters from "../components/explore/GridFilters"
 import { SORT_OPTIONS, type GridFilterState } from "../components/explore/gridFilterOptions"
 import BrandOfTheWeek from "../components/explore/BrandOfTheWeek"
 import ProductQuickView from "../components/product/ProductQuickView"
-import ProductMasonry from "../components/product/ProductMansory"
+import ProductMasonry, { ProductMasonrySkeleton } from "../components/product/ProductMansory"
 import { useInfiniteScroll } from "../Hooks/useInfiniteScroll"
 import ProductCardHover from "../components/product/ProductCardHover"
-import ProductCardSkeleton from "../components/product/ProductCardSkeleton"
 import Footer from "../components/layout/Footer"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 
 const PAGE_SIZE = 24
 /** Páginas que se cargan solas con el scroll; después aparece el botón "Cargar más" para llegar al footer */
@@ -39,12 +39,12 @@ const toParams = (f: GridFilterState) => {
 }
 
 export default function Explore() {
-  // Secciones curatoriales (cargadas una vez, ligeras)
-  const [newestProducts, setNewestProducts] = useState<Product[]>([])
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([])
-  const [saleProducts, setSaleProducts] = useState<Product[]>([])
-  const [brands, setBrands] = useState<Brand[]>([])
-  const [loading, setLoading] = useState(true)
+  // Secciones curatoriales. null = cargando (la sección muestra su skeleton); [] = sin datos (se oculta).
+  // Cada una carga por su cuenta: una lenta o caída no retrasa ni esconde a las demás.
+  const [newestProducts, setNewestProducts] = useState<Product[] | null>(null)
+  const [featuredProducts, setFeaturedProducts] = useState<Product[] | null>(null)
+  const [saleProducts, setSaleProducts] = useState<Product[] | null>(null)
+  const [brands, setBrands] = useState<Brand[] | null>(null)
 
   // Grid paginado "Todos los productos"
   const [filters, setFilters] = useState<GridFilterState>(INITIAL_FILTERS)
@@ -63,28 +63,30 @@ export default function Explore() {
 
   // Carga inicial de las secciones curatoriales
   useEffect(() => {
-    const init = async () => {
-      setLoading(true)
-      try {
-        const [newest, featured, dataBrands, sale] = await Promise.all([
-          productsServices.getNewestProducts(15),
-          productsServices.getTrendingProducts(15),
-          brandsServices.getAllBrands(),
-          productsServices
-            .getProducts({ page: 1, limit: 15, onSale: true, inStock: true, sort: "trendingScore", order: "desc" })
-            .then((r) => r.data)
-            .catch(() => []),
-        ])
-
-        setNewestProducts(newest)
-        setFeaturedProducts(featured)
-        setSaleProducts(sale)
-        setBrands(dataBrands)
-      } finally {
-        setLoading(false)
-      }
+    let cancelled = false
+    const load = <T,>(request: Promise<T[]>, set: (data: T[]) => void) => {
+      request
+        .catch((err) => {
+          console.error("Error cargando sección de la portada", err)
+          return [] as T[]
+        })
+        .then((data) => {
+          if (!cancelled) set(data)
+        })
     }
-    init()
+
+    load(productsServices.getNewestProducts(15), setNewestProducts)
+    load(productsServices.getTrendingProducts(15), setFeaturedProducts)
+    load(brandsServices.getAllBrands(), setBrands)
+    load(
+      productsServices
+        .getProducts({ page: 1, limit: 15, onSale: true, inStock: true, sort: "dealStartedAt", order: "desc" })
+        .then((r) => r.data),
+      setSaleProducts,
+    )
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Primera página del grid (y cada vez que cambian los filtros)
@@ -157,53 +159,52 @@ export default function Explore() {
       {/* ESTILOS */}
       <StyleShowcase />
 
+      {/* Cada sección muestra su propio skeleton mientras llegan sus datos */}
       <div>
-        {loading ? (
-          <div className="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <ProductCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : (
-          <>
-            {/* NUEVAS LLEGADAS */}
-            <HorizontalSection
-              title="Nuevas llegadas"
-              products={newestProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?sort=createdAt"
-            />
+        {/* NUEVAS LLEGADAS */}
+        <InteractionSourceSection source="explore-nuevas-llegadas">
+          <HorizontalSection
+            title="Nuevas llegadas"
+            products={newestProducts}
+            onProductClick={openQuickView}
+            viewMoreLink="/search?sort=createdAt"
+          />
+        </InteractionSourceSection>
 
-            {/* COLECCIONES POR TENDENCIA — oculta por ahora */}
-            {/* <TrendCollections /> */}
+        {/* COLECCIONES POR TENDENCIA — oculta por ahora */}
+        {/* <TrendCollections /> */}
 
-            {/* MARCA DE LA SEMANA */}
-            {/* Cambia cada lunes según la rotación de marcas (utils/brandOfTheWeek) */}
-            <BrandOfTheWeek brands={brands} onProductClick={openQuickView} />
+        {/* MARCA DE LA SEMANA */}
+        {/* Cambia cada lunes según la rotación de marcas (utils/brandOfTheWeek) */}
+        <InteractionSourceSection source="explore-marca-semana">
+          <BrandOfTheWeek brands={brands} onProductClick={openQuickView} />
+        </InteractionSourceSection>
 
-            {/* EN OFERTA */}
-            <HorizontalSection
-              title="En oferta"
-              products={saleProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?onSale=true"
-            />
+        {/* ÚLTIMAS OFERTAS: solo rebajas reales (Product.deal), las más recientes primero */}
+        <InteractionSourceSection source="explore-ofertas">
+          <HorizontalSection
+            title="Últimas ofertas"
+            products={saleProducts}
+            onProductClick={openQuickView}
+            viewMoreLink="/search?onSale=true&sort=dealStartedAt"
+          />
+        </InteractionSourceSection>
 
-            {/* LOOKS */}
-            <LookBanners />
+        {/* LOOKS */}
+        <LookBanners />
 
-            {/* DESTACADOS */}
-            <HorizontalSection
-              title="Destacados"
-              products={featuredProducts}
-              onProductClick={openQuickView}
-              viewMoreLink="/search?sort=trendingScore"
-            />
+        {/* EN TENDENCIA: interés de los últimos 14 días (backend/src/utils/trending) */}
+        <InteractionSourceSection source="explore-tendencia">
+          <HorizontalSection
+            title="En tendencia"
+            products={featuredProducts}
+            onProductClick={openQuickView}
+            viewMoreLink="/search?sort=trendingScore"
+          />
+        </InteractionSourceSection>
 
-            {/* MARCAS */}
-            <BrandGrid brands={brands} />
-          </>
-        )}
+        {/* MARCAS */}
+        <BrandGrid brands={brands} />
       </div>
 
       <ProductQuickView
@@ -221,15 +222,8 @@ export default function Explore() {
         {/* Filtros rápidos (fijos al hacer scroll) */}
         <GridFilters value={filters} onChange={changeFilters} />
 
-        {gridLoading && (
-          <div className="columns-2 gap-3 md:columns-3 xl:columns-4 space-y-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="break-inside-avoid">
-                <ProductCardSkeleton />
-              </div>
-            ))}
-          </div>
-        )}
+        {/* Mismo Masonry, columnas y card "clean" que el grid real */}
+        {gridLoading && <ProductMasonrySkeleton count={12} mobileColumns={2} variant="clean" />}
 
         {!gridLoading && products.length === 0 ? (
           <div className="bg-[#F0F0F0] p-10 text-center">
@@ -245,6 +239,7 @@ export default function Explore() {
           </div>
         ) : (
           products.length > 0 && (
+            <InteractionSourceSection source="explore-todos">
             <ProductMasonry
               products={products}
               imageMode="natural"
@@ -259,6 +254,7 @@ export default function Explore() {
                 />
               )}
             />
+            </InteractionSourceSection>
           )
         )}
 

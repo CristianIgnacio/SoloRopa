@@ -4,7 +4,6 @@ import { useEffect } from "react"
 import loginServices from "../../services/login"
 import { useUserStore } from "../../Hooks/useStore"
 import { useWishlistStore } from "../../Hooks/useWishlistStore"
-// import Sidebar from "./Sidebar"
 
 export default function MainLayout() {
   const { login, logout } = useUserStore()
@@ -18,8 +17,8 @@ export default function MainLayout() {
         login(storedUser)
         await loadFavorites()
       } else {
-        // Sin sesión solo limpiamos el estado: las rutas públicas deben
-        // seguir accesibles y PrivateRoute ya redirige a /login cuando toca.
+        // Sin sesión se queda en la página: las públicas (links compartidos, correos) se ven igual
+        // y las privadas mandan a /login solas (PrivateRoute), porque logout() borra el usuario guardado.
         logout()
       }
     }
@@ -35,16 +34,5 @@ export default function MainLayout() {
         <Outlet />
       </main>
     </div>
-
-    // <div className="flex">
-    //   <Sidebar />
-
-    //   <div className=" flex min-h-screen flex-1 flex-col">
-    //     <Navbar />
-    //     <main className="pt-16">
-    //       <Outlet />
-    //     </main>
-    //   </div>
-    // </div>
   )
 }

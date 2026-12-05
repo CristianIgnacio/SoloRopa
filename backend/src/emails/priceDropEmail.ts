@@ -26,8 +26,12 @@ export function priceDropSubject(items: DigestItem[], extraCount: number): strin
     : `${total} de tus favoritos bajaron de precio`;
 }
 
+// ?src=alerta-precio: la visita queda registrada como venida del correo (ProductEvent.source).
+const productUrl = (item: DigestItem, frontendUrl: string) =>
+  `${frontendUrl}/producto/${item.productId}?src=alerta-precio`;
+
 function itemHtml(item: DigestItem, frontendUrl: string): string {
-  const url = escapeHtml(`${frontendUrl}/producto/${item.productId}`);
+  const url = escapeHtml(productUrl(item, frontendUrl));
   const image = item.imageUrl
     ? `<td width="96" valign="top" style="padding-right:16px">
          <a href="${url}"><img src="${escapeHtml(item.imageUrl)}" width="96" height="120" alt=""
@@ -108,7 +112,7 @@ export function renderPriceDropEmail(input: PriceDropEmailInput): { subject: str
   const textItems = items.map((item) => [
     `- ${item.brandName ? `${item.brandName} · ` : ""}${item.title}`,
     `  ${clp(item.oldPrice)} → ${clp(item.newPrice)} (-${item.percent}%)${item.isLowest30d ? " · Mínimo en 30 días" : ""}`,
-    `  ${frontendUrl}/producto/${item.productId}`,
+    `  ${productUrl(item, frontendUrl)}`,
   ].join("\n"));
 
   const text = [

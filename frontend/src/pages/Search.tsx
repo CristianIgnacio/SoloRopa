@@ -8,8 +8,10 @@ import ProductCardSkeleton from "../components/product/ProductCardSkeleton"
 import ProductQuickView from "../components/product/ProductQuickView"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faSearch, faFilter, faTimes, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons"
+import InteractionSourceSection from "../components/tracking/InteractionSourceSection"
 
 const PAGE_SIZE = 24
+const DEAL_SORTS = ["dealStartedAt", "dealPercent"]
 
 const CATEGORIES = ["poleras", "polerones", "pantalones", "shorts", "chaquetas", "zapatillas", "accesorios", "otros"]
 const GENDERS    = ["hombre", "mujer", "unisex"]
@@ -273,12 +275,18 @@ export default function Search() {
               <select
                 className="w-full border-2 border-black p-3 font-bold uppercase text-black outline-none"
                 value={sort}
-                onChange={(e) => setSort(e.target.value)}
+                onChange={(e) => {
+                  setSort(e.target.value)
+                  // Ordenar por oferta solo tiene sentido entre productos en oferta
+                  if (DEAL_SORTS.includes(e.target.value)) setOnSale(true)
+                }}
               >
                 <option value="createdAt">Más Nuevos</option>
-                <option value="trendingScore">Populares</option>
+                <option value="trendingScore">Tendencia</option>
                 <option value="price-asc">Precio (Menor a Mayor)</option>
                 <option value="price-desc">Precio (Mayor a Menor)</option>
+                <option value="dealStartedAt">Ofertas más recientes</option>
+                <option value="dealPercent">Mayor descuento</option>
               </select>
             </div>
 
@@ -594,15 +602,17 @@ export default function Search() {
 
           {/* Grid de productos */}
           {products.length > 0 && (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {products.map(product => (
-                <ProductCardHover
-                  key={product.id}
-                  product={product}
-                  onClick={() => setQuickViewProduct(product)}
-                />
-              ))}
-            </div>
+            <InteractionSourceSection source="busqueda">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {products.map(product => (
+                  <ProductCardHover
+                    key={product.id}
+                    product={product}
+                    onClick={() => setQuickViewProduct(product)}
+                  />
+                ))}
+              </div>
+            </InteractionSourceSection>
           )}
 
           {/* PAGINACIÓN NUMÉRICA */}

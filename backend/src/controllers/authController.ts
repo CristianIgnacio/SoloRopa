@@ -70,7 +70,7 @@ export const googleLogin = async (req: Request, res: Response, next: NextFunctio
       return res.status(401).json({ error: "Invalid Google token" });
     }
 
-    const { sub: googleId, email, name, picture } = payload;
+    const { sub: googleId, email, name } = payload;
 
     if (!email) {
       return res.status(400).json({ error: "No email found in Google payload" });

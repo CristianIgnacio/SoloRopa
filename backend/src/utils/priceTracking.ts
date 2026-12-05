@@ -50,6 +50,15 @@ export function hasPriceChanged(previous: TrackedPrice | null, next: TrackedPric
   return previous.price !== next.price;
 }
 
+/**
+ * Indica si hay que guardar una fila nueva en el historial: cambió el precio o el "antes" que
+ * declara la tienda. Lo segundo sirve para saber desde cuándo está en oferta (utils/deals).
+ */
+export function hasHistoryChanged(previous: TrackedPrice | null, next: TrackedPrice | null): boolean {
+  if (hasPriceChanged(previous, next)) return true;
+  return !!previous && !!next && (previous.comparePrice ?? null) !== (next.comparePrice ?? null);
+}
+
 // --- Estadísticas sobre el historial ---
 
 const DAY_MS = 24 * 60 * 60 * 1000;

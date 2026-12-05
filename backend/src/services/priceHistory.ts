@@ -2,19 +2,24 @@
 import { Types } from "mongoose";
 import Product from "../models/Product";
 import PriceHistory from "../models/PriceHistory";
+import { collapseSamePrice } from "../utils/deals";
 import { computePriceStats, PRICE_STATS_WINDOW_DAYS, type PricePoint, type PriceStats } from "../utils/priceTracking";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ProductId = Types.ObjectId | string;
 
-/** Historial completo de un producto, del más antiguo al más reciente. Son pocas filas: solo cambios. */
+/**
+ * Historial de precios de un producto, del más antiguo al más reciente. Son pocas filas: solo cambios.
+ * Las filas que solo cambiaron comparePrice se juntan con la anterior: aquí solo importa el precio.
+ */
 export async function getPriceRows(productId: ProductId): Promise<PricePoint[]> {
-  return PriceHistory.find(
+  const rows: PricePoint[] = await PriceHistory.find(
     { product: productId },
     { _id: 0, price: 1, recordedAt: 1 },
     { sort: { recordedAt: 1 }, lean: true }
   );
+  return collapseSamePrice(rows);
 }
 
 /** Recalcula y guarda priceStats de un producto. Devuelve el resumen (null si no hay historial). */

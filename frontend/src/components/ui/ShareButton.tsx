@@ -18,7 +18,8 @@ export default function ShareButton({ productId, url, label }: Props) {
     const shareUrl = url 
       ? url 
       : productId 
-        ? `${window.location.origin}/producto/${productId}` 
+        // ?src=compartido: la visita de quien abra el link queda registrada como compartida.
+        ? `${window.location.origin}/producto/${productId}?src=compartido` 
         : window.location.href
     
     try {

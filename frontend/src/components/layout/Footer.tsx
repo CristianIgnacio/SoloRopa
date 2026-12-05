@@ -7,7 +7,7 @@ const COLUMNS = [
     links: [
       { label: "Explorar", to: "/explore" },
       { label: "Novedades", to: "/search?sort=createdAt" },
-      { label: "Ofertas", to: "/search?onSale=true" },
+      { label: "Ofertas", to: "/search?onSale=true&sort=dealStartedAt" },
       { label: "Buscar", to: "/search" },
     ],
   },

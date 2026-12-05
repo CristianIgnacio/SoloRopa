@@ -3,6 +3,7 @@ import { ProductCategory, PRODUCT_CATEGORIES } from "../constants/productCategor
 import { Gender } from "../scrapers/domain/enums";
 import type {CanonicalTags} from "../scrapers/domain/Tag"
 import type { PriceStats } from "../utils/priceTracking";
+import type { Deal } from "../utils/deals";
 
 export interface IProduct extends Document {
   // info
@@ -35,17 +36,17 @@ export interface IProduct extends Document {
   // null = sin historial todavía (producto sin precio válido).
   priceStats?: (PriceStats & { computedAt: Date }) | null;
 
-  // Metricas de tendencia
+  // Oferta real (utils/deals), recalculada después de cada scrape (services/deals).
+  // null = no está en oferta; ausente = aún no se calcula.
+  deal?: Deal | null;
+
+  // Totales históricos de interacciones (controllers/productEventController)
   viewsCount : number,
   favoritesCount : number,
-  clicksCount : number,
+  clicksCount : number,  // clicks en "Comprar en tienda" (hasta dic. 2026 también contaba abrir la tarjeta)
 
-  viewsLastNDays : number,
-  favoritesLastNDays : number,
-  clicksLastNDays : number,
-
+  // Interés de los últimos 14 días (utils/trending), recalculado una vez al día (services/trending)
   trendingScore : number,
-  lastUpdateScore : Date,
   
   scrapedAt: Date;
   raw?: any;          // guarda el JSON/HTML bruto si quieres
@@ -93,14 +94,21 @@ const ProductSchema = new Schema<IProduct>({
     }, { _id: false }),
     required: false,
   },
+  deal: {
+    type: new Schema({
+      price: { type: Number, required: true },
+      referencePrice: { type: Number, required: true },
+      percent: { type: Number, required: true },
+      source: { type: String, enum: ["history", "store"], required: true },
+      startedAt: { type: Date, default: null },
+      activeSince: { type: Date, required: true },
+    }, { _id: false }),
+    required: false,
+  },
   viewsCount : { type : Number, default : 0, required : true},
   favoritesCount : { type : Number, default : 0, required : true},
   clicksCount : { type : Number, default : 0, required : true},
-  viewsLastNDays : { type : Number, default : 0, required : true},
-  favoritesLastNDays : { type : Number, default : 0, required : true},
-  clicksLastNDays : { type : Number, default : 0, required : true},
   trendingScore : { type : Number, default : 0, required : true},
-  lastUpdateScore : { type : Date, default: () => new Date(), required : true},
   scrapedAt: { type: Date, default: () => new Date() },
   raw: { type: Schema.Types.Mixed }
 }, { 
@@ -111,6 +119,9 @@ const ProductSchema = new Schema<IProduct>({
 ProductSchema.index({ category: 1 });
 ProductSchema.index({ trendingScore: -1 });
 ProductSchema.index({ title: 'text' });
+// "Últimas ofertas" y "Mayor descuento" (filtro onSale)
+ProductSchema.index({ 'deal.startedAt': -1 });
+ProductSchema.index({ 'deal.percent': -1 });
 
 ProductSchema.set("toJSON", {
   transform: (

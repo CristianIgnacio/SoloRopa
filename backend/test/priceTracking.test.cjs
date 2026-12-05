@@ -46,6 +46,14 @@ test("hasPriceChanged compara solo el precio", () => {
   assert.equal(hasPriceChanged({ price: 90, comparePrice: null }, { price: 100, comparePrice: null }), true);
 });
 
+test("hasHistoryChanged también registra cambios del 'antes' de la tienda", () => {
+  const { hasHistoryChanged } = require("../src/utils/priceTracking");
+  assert.equal(hasHistoryChanged({ price: 100, comparePrice: null }, { price: 100, comparePrice: 150 }), true);
+  assert.equal(hasHistoryChanged({ price: 100, comparePrice: 150 }, { price: 100, comparePrice: null }), true);
+  assert.equal(hasHistoryChanged({ price: 100, comparePrice: 150 }, { price: 100, comparePrice: 150 }), false);
+  assert.equal(hasHistoryChanged({ price: 100, comparePrice: null }, null), false);
+});
+
 // --- saveOrUpdateProduct ---
 
 const productId = new Types.ObjectId();
@@ -132,6 +140,15 @@ test("primer cambio de un producto sin historial guarda también el precio anter
   assert.equal(inserted[0].price, 34990);
   assert.equal(inserted[0].recordedAt, previous.scrapedAt);
   assert.equal(inserted[1].price, 29990);
+});
+
+test("un cambio solo del 'antes' de la tienda guarda fila pero no cuenta como cambio de precio", async (t) => {
+  const { inserted } = mockDb(t, { previous: previousDoc(29990) });
+  const change = await saveOrUpdateProduct(input({ variants: [{ title: "M", price: 29990, comparePrice: 39990 }] }));
+  assert.equal(change, null);
+  assert.equal(inserted.length, 1);
+  assert.equal(inserted[0].price, 29990);
+  assert.equal(inserted[0].comparePrice, 39990);
 });
 
 test("una extracción sin precio no registra nada", async (t) => {

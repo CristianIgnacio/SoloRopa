@@ -4,7 +4,6 @@ import ProductImage from "../ui/ProductImage"
 import FavoriteButton from "../ui/FavoriteButton"
 import type { Product } from "../../Types/Types"
 import { preloadImage } from "../../utils/image"
-import { useProductEvents } from "../../Hooks/useProductEvents"
 
 type Props = {
   product: Product
@@ -18,12 +17,10 @@ export default function ProductCardDots({ product, onClick, variant = "default" 
   const isClean = variant === "clean"
   const [activeImage, setActiveImage] = useState(0)
   const [preloaded, setPreloaded] = useState<Set<number>>(new Set())
-  const { trackClick } = useProductEvents(product.id)
 
   const images = product.images.slice(0, 5) // limit sano
 
   const handleInternalClick = () => {
-    trackClick()
     onClick?.()
   }
 

@@ -2,6 +2,8 @@ import Product from "../models/Product";
 import { Response, Request, NextFunction } from "express";
 import { getPriceRows } from "../services/priceHistory";
 import { computePriceStats, getPriceWindow, parseHistoryDays } from "../utils/priceTracking";
+import { pickWithBrandCap } from "../utils/trending";
+import { initialLoadEnd, NEW_ARRIVALS_MIN_CATEGORY_CONFIDENCE, selectNewArrivals } from "../utils/newArrivals";
 
 const SIZE_ALIASES: Record<string, string[]> = {
   XXL: ['XXL', '2XL'],
@@ -52,7 +54,9 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
     const skip = (page - 1) * limit
 
     const allowedSortFields = ['createdAt', 'price', 'trendingScore', 'favoritesCount', 'title']
-    const sortField = allowedSortFields.includes(sort) ? sort : 'createdAt'
+    // Órdenes de ofertas (Product.deal). Los productos sin oferta quedan al final en orden descendente.
+    const dealSortFields: Record<string, string> = { dealStartedAt: 'deal.startedAt', dealPercent: 'deal.percent' }
+    const sortField = dealSortFields[sort] ?? (allowedSortFields.includes(sort) ? sort : 'createdAt')
 
     const filter: any = { ...LISTABLE_FILTER }
     if (req.query.brand) {
@@ -107,22 +111,9 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
       }
     }
 
+    // Solo ofertas reales (utils/deals): no basta con que la tienda declare un precio "antes".
     if (req.query.onSale === 'true') {
-      filter.$expr = {
-        $anyElementTrue: [{
-          $map: {
-            input: { $ifNull: ['$variants', []] },
-            as: 'variant',
-            in: {
-              $and: [
-                { $isNumber: '$$variant.price' },
-                { $isNumber: '$$variant.comparePrice' },
-                { $gt: ['$$variant.comparePrice', '$$variant.price'] }
-              ]
-            }
-          }
-        }]
-      }
+      filter['deal.percent'] = { $gt: 0 }
     }
 
     // Filtros sobre canonicalTags (fit, style, color)
@@ -163,7 +154,11 @@ const getAllProducts = async (req: Request, res: Response, next: NextFunction) =
     const [products, total] = await Promise.all([
       Product.find(filter)
         .populate('brand')
-        .sort({ [sortField]: order })
+        // _id desempata: sin él, la paginación puede repetir o saltarse productos con el mismo valor.
+        // En tendencia, los que empatan (casi siempre en 0) se ordenan por favoritos de siempre.
+        .sort(sortField === 'trendingScore'
+          ? { trendingScore: order, favoritesCount: order, _id: order }
+          : { [sortField]: order, _id: order })
         .skip(skip)
         .limit(limit),
       Product.countDocuments(filter)
@@ -223,14 +218,38 @@ export const createProduct = async (req: Request, res: Response, next: NextFunct
   }
 };
 
+// Tope por marca en "En tendencia", para que un drop grande de una marca no llene la sección.
+const TRENDING_MAX_PER_BRAND = 3
+
+// Productos en tendencia (interés de los últimos 14 días, ver utils/trending). Si en la ventana no hay
+// suficientes, se completa con lo más guardado y visto de siempre, así la sección nunca queda corta.
 const getTrendingProducts = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const limit = Math.min(50, Number(req.query.limit) || 20)
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20))
+    const filter = { ...LISTABLE_FILTER, inStock: true }
+    const poolSize = limit * 4
+    const toCandidates = (docs: { _id: unknown; brand: unknown }[]) =>
+      docs.map(doc => ({ id: String(doc._id), brand: String(doc.brand) }))
 
-    const products = await Product.find(LISTABLE_FILTER)
-      .sort({ trendingScore: -1 })
-      .limit(limit)
-      .populate("brand")
+    const trending = toCandidates(await Product.find({ ...filter, trendingScore: { $gt: 0 } }, { brand: 1 })
+      .sort({ trendingScore: -1, _id: -1 })
+      .limit(poolSize)
+      .lean())
+    let picked = pickWithBrandCap(trending, limit, TRENDING_MAX_PER_BRAND)
+
+    if (picked.length < limit) {
+      const popular = toCandidates(await Product.find({ ...filter, _id: { $nin: picked.map(p => p.id) } }, { brand: 1 })
+        .sort({ favoritesCount: -1, clicksCount: -1, viewsCount: -1, createdAt: -1 })
+        .limit(poolSize)
+        .lean())
+      picked = pickWithBrandCap(popular, limit, TRENDING_MAX_PER_BRAND, picked)
+      // Con pocas marcas en stock el tope puede dejarla corta: ahí se completa sin tope.
+      if (picked.length < limit) picked = pickWithBrandCap([...trending, ...popular], limit, Infinity, picked)
+    }
+
+    const docs = await Product.find({ _id: { $in: picked.map(p => p.id) } }).populate("brand")
+    const byId = new Map(docs.map(doc => [String(doc._id), doc]))
+    const products = picked.map(p => byId.get(p.id)).filter(Boolean)
 
     res.json({ success: true, data: products })
 
@@ -239,15 +258,72 @@ const getTrendingProducts = async (req: Request, res: Response, next: NextFuncti
   }
 }
 
-// Obtener los productos más nuevos (para sección curatorial)
+// Primer producto de cada marca = cuándo se empezó a scrapear. Cambia solo al sumar marcas, así que
+// basta con recalcularlo cada hora.
+const BRAND_FIRST_SEEN_TTL_MS = 60 * 60 * 1000
+let brandFirstSeenCache: { at: number; byBrand: Map<string, Date> } | null = null
+
+const getBrandFirstSeen = async (): Promise<Map<string, Date>> => {
+  if (brandFirstSeenCache && Date.now() - brandFirstSeenCache.at < BRAND_FIRST_SEEN_TTL_MS) {
+    return brandFirstSeenCache.byBrand
+  }
+  const rows = await Product.aggregate<{ _id: unknown; first: Date }>([
+    { $group: { _id: "$brand", first: { $min: "$createdAt" } } },
+  ])
+  const byBrand = new Map(rows.filter(r => r.first).map(r => [String(r._id), r.first]))
+  brandFirstSeenCache = { at: Date.now(), byBrand }
+  return byBrand
+}
+
+// Nuevas llegadas (reglas en utils/newArrivals): prendas que aparecieron después de la carga inicial de
+// su marca, con stock, precio y categoría reconocida; a lo más 3 por marca e intercaladas. Si no
+// alcanzan, se completa con lo más nuevo que cumpla la calidad aunque sea de una carga inicial.
 const getNewestProducts = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const limit = Math.min(50, Number(req.query.limit) || 15)
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 15))
+    const poolSize = limit * 20
+    const quality = {
+      ...LISTABLE_FILTER,
+      inStock: true,
+      price: { $gt: 0 },
+      categoryConfidence: { $gte: NEW_ARRIVALS_MIN_CATEGORY_CONFIDENCE },
+    }
+    const toCandidates = (docs: { _id: unknown; brand: unknown; createdAt?: Date; trendingScore?: number }[]) =>
+      docs.map(doc => ({
+        id: String(doc._id),
+        brand: String(doc.brand),
+        createdAt: doc.createdAt ?? new Date(0),
+        trendingScore: doc.trendingScore ?? 0,
+      }))
+    const fields = { brand: 1, createdAt: 1, trendingScore: 1 }
 
-    const products = await Product.find(LISTABLE_FILTER)
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .populate("brand")
+    const firstSeen = await getBrandFirstSeen()
+    const afterInitialLoad = [...firstSeen].map(([brand, first]) => ({
+      brand,
+      createdAt: { $gt: initialLoadEnd(first) },
+    }))
+
+    const candidates = afterInitialLoad.length === 0 ? [] : toCandidates(
+      await Product.find({ ...quality, $or: afterInitialLoad }, fields)
+        .sort({ createdAt: -1 })
+        .limit(poolSize)
+        .lean()
+    )
+
+    let fallback: typeof candidates = []
+    if (candidates.length < limit) {
+      fallback = toCandidates(
+        await Product.find({ ...quality, _id: { $nin: candidates.map(c => c.id) } }, fields)
+          .sort({ createdAt: -1 })
+          .limit(poolSize)
+          .lean()
+      )
+    }
+
+    const picked = selectNewArrivals(candidates, limit, fallback)
+    const docs = await Product.find({ _id: { $in: picked.map(p => p.id) } }).populate("brand")
+    const byId = new Map(docs.map(doc => [String(doc._id), doc]))
+    const products = picked.map(p => byId.get(p.id)).filter(Boolean)
 
     res.json({ success: true, data: products })
 

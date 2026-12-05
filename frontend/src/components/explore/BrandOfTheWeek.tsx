@@ -9,12 +9,14 @@ import FavoriteButton from "../ui/FavoriteButton";
 import BrandLogo from "../ui/BrandLogo";
 import { BRAND_PHOTOS } from "../../data/exploreImages";
 import { getDiscount } from "../../utils/discount";
+import DealBadge from "../ui/DealBadge";
 import { brandRotation, weekRangeLabel } from "../../utils/brandOfTheWeek";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 interface BrandOfTheWeekProps {
-  brands: Brand[];
+  /** null = las marcas todavía se están cargando (se muestra el placeholder) */
+  brands: Brand[] | null;
   onProductClick: (product: Product) => void;
 }
 
@@ -30,6 +32,7 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
 
   // Marca de esta semana; si no tiene stock, pasa a la siguiente de la rotación
   useEffect(() => {
+    if (brands === null) return;
     let cancelled = false;
     const pick = async () => {
       setLoading(true);
@@ -86,7 +89,8 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
   const featured = products.slice(0, 2);
   const current = campaign.length ? active % campaign.length : 0;
 
-  if (!loading && !brand) return null;
+  // Sin marcas no hay nada que elegir: se oculta en vez de quedar cargando.
+  if (brands?.length === 0 || (!loading && !brand)) return null;
 
   return (
     <section className="mt-16 grid gap-3 md:h-[600px] md:grid-cols-[minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_240px]">
@@ -137,7 +141,18 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
           <span className="font-bold normal-case tracking-normal text-black/60">· {weekRangeLabel()}</span>
         </span>
 
-        {brand && (
+        {/* Placeholder con la misma forma que el bloque de la marca: logo, nombre, texto y botón */}
+        {loading && (
+          <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 md:p-8" aria-hidden="true">
+            <div className="h-12 w-12 bg-white/20 md:h-14 md:w-14" />
+            <div className="h-12 w-3/5 bg-white/20 md:h-16 lg:h-20" />
+            <div className="h-3 w-full max-w-md bg-white/15" />
+            <div className="h-3 w-2/3 max-w-xs bg-white/15" />
+            <div className="mt-1 h-9 w-36 bg-white/25" />
+          </div>
+        )}
+
+        {!loading && brand && (
           <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-5 md:p-8">
             <div
               style={{ backgroundColor: brand.logo?.backgroundColor || "#ffffff" }}
@@ -162,7 +177,15 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
       {/* Un par de prendas destacadas */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-1 md:grid-rows-2">
         {loading
-          ? Array.from({ length: 2 }).map((_, i) => <div key={i} className="aspect-[3/4] skeleton-shimmer md:aspect-auto" />)
+          ? Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="relative aspect-[3/4] skeleton-shimmer md:aspect-auto" aria-hidden="true">
+                {/* Caja de nombre y precio, como en la tarjeta real */}
+                <div className="absolute inset-x-2 bottom-2 space-y-1.5 bg-white/80 px-3 py-2.5">
+                  <div className="h-2.5 w-4/5 bg-slate-200" />
+                  <div className="h-2.5 w-1/3 bg-slate-200" />
+                </div>
+              </div>
+            ))
           : featured.map((product) => {
               const discount = getDiscount(product);
               return (
@@ -181,11 +204,7 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
 
-                  {discount && (
-                    <span className="absolute left-2 top-2 bg-yellow-400 px-1.5 py-0.5 text-xs font-black text-black">
-                      -{discount.percent}%
-                    </span>
-                  )}
+                  {discount && <DealBadge discount={discount} className="absolute left-2 top-2" />}
 
                   <div className="absolute right-2 top-2 transition-opacity md:opacity-0 md:group-hover:opacity-100">
                     <FavoriteButton productId={product.id} />
@@ -197,7 +216,7 @@ export default function BrandOfTheWeek({ brands, onProductClick }: BrandOfTheWee
                       {product.title}
                     </p>
                     <p className="flex items-baseline gap-2 text-xs font-extrabold text-black sm:text-sm">
-                      ${product.price?.toLocaleString("es-CL")}
+                      ${(discount?.price ?? product.price)?.toLocaleString("es-CL")}
                       {discount && (
                         <span className="text-[10px] font-semibold text-slate-500 line-through sm:text-xs">
                           ${discount.originalPrice.toLocaleString("es-CL")}

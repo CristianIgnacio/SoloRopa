@@ -1,15 +1,28 @@
 import Product from "../models/Product";
 import { Response, Request, NextFunction } from "express";
 import ProductEventModel from "../models/ProductEvent";
-import mongoose from "mongoose";
 import WishlistModel from "../models/Wishlist";
+import { isInteractionSource } from "../constants/interactionSources";
+import { hashIp } from "../utils/ipHash";
 
-// Obtner todos los productos
+// Id anónimo del navegador (frontend/src/utils/visitorId): un UUID. Cualquier otra cosa se ignora.
+const VISITOR_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/
+
+// Sin sesión, cuántas personas distintas (visitorId) pueden sumar a los totales desde una misma red,
+// por producto y tipo, en 24 h. Alcanza para una sala o una oficina; frena a quien invente visitorIds.
+const MAX_VISITORS_PER_IP = 10
+
+// Registrar una interacción con un producto (vista, click a la tienda, favorito)
 const createProductEvent = async (req : Request, res : Response, next : NextFunction) => {
   try {
     const { productId, type } = req.body
     const userId = req.userId || null
-    const ip = req.ip || "unknown"
+    const ip = hashIp(req.ip || "unknown")
+    const visitorId = typeof req.body.visitorId === "string" && VISITOR_ID_PATTERN.test(req.body.visitorId)
+        ? req.body.visitorId
+        : null
+    // Un origen desconocido no invalida el evento: se guarda sin origen.
+    const source = isInteractionSource(req.body.source) ? req.body.source : null
 
     if (!productId || !type) {
         return res.status(400).json({ message: "Missing data" })
@@ -19,6 +32,11 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
         return res.status(400).json({ message: "Invalid event type" })
     }
 
+    // Favoritos solo con sesión: sin esto cualquiera podría inflar favoritesCount mandando eventos sueltos.
+    if (["favorite", "unfavorite"].includes(type) && !userId) {
+        return res.status(401).json({ message: "Necesitas iniciar sesión para guardar favoritos" })
+    }
+
     // --- Lógica Anti-Spam / Sincronización ---
     // Solo para vistas y clicks (acciones repetitivas). 
     // Favoritos no se saltan para mantener sincronía con el estado actual.
@@ -26,9 +44,12 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
     const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
     if (["view", "click"].includes(type)) {
-        // Definir criterios de búsqueda para el usuario (por ID si está logueado, o por IP)
-        const userCriteria: any[] = [{ ip }]
+        // Quién es la persona: su cuenta y/o su navegador. La IP solo si no hay nada más,
+        // porque muchas personas comparten red (universidad, datos móviles).
+        const userCriteria: any[] = []
         if (userId) userCriteria.push({ userId })
+        if (visitorId) userCriteria.push({ visitorId })
+        if (!userCriteria.length) userCriteria.push({ ip })
 
         const existingEvent = await ProductEventModel.findOne({
             productId,
@@ -43,8 +64,17 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
             if (!existingEvent.userId && userId) {
                 await ProductEventModel.updateOne({ _id: existingEvent._id }, { $set: { userId } })
             }
+        } else if (!userId) {
+            // Personas distintas, no eventos: los repetidos de una misma persona también se registran.
+            const visitorsFromIp = await ProductEventModel.distinct("visitorId", {
+                productId,
+                type,
+                ip,
+                createdAt: { $gte: last24h }
+            })
+            if (visitorsFromIp.length >= MAX_VISITORS_PER_IP) skipUpdate = true
         }
-    } else if (["favorite", "unfavorite"].includes(type) && userId) {
+    } else {
         // Para favoritos, evitamos sumar/restar múltiples veces seguidas de forma descontrolada
         // Verificamos si el último evento de este usuario fue del mismo tipo
         const lastEvent = await ProductEventModel.findOne({
@@ -66,23 +96,22 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
         productId,
         userId,
         type,
-        ip
+        ip,
+        visitorId,
+        source
     })
 
     if (skipUpdate) {
         return res.status(201).json({ ok: true, message: "Repeated event, log saved but score ignored" })
     }
 
-    // --- Actualizar el Producto ---
-    const update: any = {
-        lastUpdateScore: new Date()
-    }
+    // --- Actualizar los totales del Producto ---
+    // trendingScore no se toca aquí: lo recalcula services/trending una vez al día.
+    const update: any = {}
 
     if (type === "view") {
         update.$inc = {
             viewsCount: 1,
-            viewsLastNDays: 1,
-            trendingScore: 1
         }
 
         // LÓGICA DE HISTORIAL/VISTOS RECIENTEMENTE
@@ -134,24 +163,18 @@ const createProductEvent = async (req : Request, res : Response, next : NextFunc
     if (type === "click") {
         update.$inc = {
             clicksCount: 1,
-            clicksLastNDays: 1,
-            trendingScore: 2
         }
     }
 
     if (type === "favorite") {
         update.$inc = {
             favoritesCount: 1,
-            favoritesLastNDays: 1,
-            trendingScore: 5
         }
     }
 
     if (type === "unfavorite") {
         update.$inc = {
             favoritesCount: -1,
-            favoritesLastNDays: -1,
-            trendingScore: -5
         }
     }
 
