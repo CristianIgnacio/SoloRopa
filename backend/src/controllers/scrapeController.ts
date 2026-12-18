@@ -33,6 +33,7 @@ const scrapeWhatup = scrapeBase("whatup")
 const scrapeNubeBrand = scrapeBase("nubebrand")
 const scrapeJoiaMarket = scrapeBase("joiamarket")
 const scrapeStodak = scrapeBase("stodak")
+const scrapeHardfly = scrapeBase("hardfly")
 
 const scrapeAll = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -85,6 +86,7 @@ export {
   scrapeNubeBrand,
   scrapeJoiaMarket,
   scrapeStodak,
+  scrapeHardfly,
   scrapeAll,
   getLastScrapeStats
 };

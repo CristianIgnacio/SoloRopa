@@ -26,6 +26,7 @@ const BRANDS = [
   { key: "nubebrand",    label: "NubeBrand",      url: "nubebrand.cl" },
   { key: "joiamarket",   label: "Joia Market",    url: "joiamarket.com" },
   { key: "stodak",       label: "Stodak",         url: "stodak.com" },
+  { key: "hardfly",      label: "Hardfly",        url: "hardfly.cl" },
 ]
 
 type BrandStatus = "idle" | "loading" | "success" | "error"

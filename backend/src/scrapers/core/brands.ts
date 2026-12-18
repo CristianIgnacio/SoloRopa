@@ -10,6 +10,7 @@ import { Whatup } from "../brands/whatup"
 import { NubeBrand } from "../brands/nubebrand"
 import { JoiaMarket } from "../brands/joiamarket"
 import { Stodak } from "../brands/stodak"
+import { Hardfly } from "../brands/hardfly"
 
 const stores: { [key: string]: any } = {
   freshbrand: Freshbrand,
@@ -23,7 +24,8 @@ const stores: { [key: string]: any } = {
   whatup: Whatup,
   nubebrand: NubeBrand,
   joiamarket: JoiaMarket,
-  stodak: Stodak
+  stodak: Stodak,
+  hardfly: Hardfly
 };
 
 export default stores

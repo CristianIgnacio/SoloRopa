@@ -172,9 +172,22 @@ const seedBrands = async () => {
       isActive: true
     };
 
+    const hardfly = {
+      name: "Hardfly",
+      slug: "hardfly",
+      description: "Streetwear chileno",
+      website: "https://hardfly.cl/",
+      logo: {
+        src: "https://hardfly.cl/cdn/shop/files/Logotipo_circular_HARD_FLY_ORIGINAL_GROUP_-2.png?v=1790824055&width=500",
+        alt: "Logo Hardfly",
+        backgroundColor: "#141414"
+      },
+      isActive: true
+    };
+
     // Usar updateOne con upsert para insertar si no existe, o actualizar si ya existe
     // De esta forma solo actualizamos los campos especificados sin borrar otros
-    const brands = [rudeboys, freshbrand, moreamor, subcomplot, belowapparel, bvnggvng, mdf, treinoficial, whatup, nubebrand, joiamarket, stodak];
+    const brands = [rudeboys, freshbrand, moreamor, subcomplot, belowapparel, bvnggvng, mdf, treinoficial, whatup, nubebrand, joiamarket, stodak, hardfly];
     const requestedSlugs = process.argv.slice(2);
     const unknownSlugs = requestedSlugs.filter(slug => !brands.some(brand => brand.slug === slug));
     if (unknownSlugs.length > 0) {

@@ -38,6 +38,18 @@
       "sha256": "9e9904e2a91eca6272ccedb78c4117a74eed916ce84859b74041ac66d11d1209"
     },
     {
+      "slug": "hardfly",
+      "name": "Hardfly",
+      "source": "https://hardfly.cl/cdn/shop/files/Logotipo_circular_HARD_FLY_ORIGINAL_GROUP_-2.png?v=1790824055&width=500",
+      "src": "/brands/hardfly.jpg",
+      "backgroundColor": "#141414",
+      "width": 500,
+      "height": 263,
+      "format": "jpeg",
+      "bytes": 19186,
+      "sha256": "262bbf0a20fd4c58444fa19e4cf5c403ff0beb88fa15197720b9c39341c211a4"
+    },
+    {
       "slug": "joiamarket",
       "name": "Joia Market",
       "source": "https://joiamarket.com/wp-content/uploads/2023/11/logo-wht.svg",
